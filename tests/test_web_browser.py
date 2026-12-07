@@ -379,6 +379,60 @@ class BrowserTests(unittest.TestCase):
             page.locator("#raw-mode").click()
             self.assertNotIn("work_space_mm", json.loads(page.locator("#raw-text").input_value())[1])
 
+    def test_score_source_and_dependent_fields_follow_selected_modes(self):
+        from playwright.sync_api import expect
+
+        with workspace_page(locale="en-US") as page:
+            page.get_by_role("navigation").get_by_role("button", name="Selection").click()
+            source = page.get_by_label("Score source", exact=True)
+            target = page.get_by_label("Target score", exact=True)
+            blueprint = page.get_by_label("Blueprint total points", exact=True)
+            expect(source).to_have_value("none")
+            expect(target).to_be_hidden()
+            page.locator("#raw-mode").click()
+            raw = page.locator("#raw-text")
+            data = json.loads(raw.input_value())
+            data["settings"].update(mode="blueprint", total_points=8)
+            data["blueprint"]["total_points"] = 5
+            raw.fill(json.dumps(data))
+            page.locator("#form-mode").click()
+            expect(source).to_have_value("")
+            source.select_option("blueprint")
+            expect(blueprint).to_have_value("5")
+            expect(target).to_be_hidden()
+            blueprint.fill("6")
+            source.select_option("settings")
+            expect(target).to_have_value("8")
+            expect(blueprint).to_be_hidden()
+            source.select_option("none")
+            page.locator("#save").click()
+            expect(page.locator("#save-state")).to_have_text("Saved")
+            page.reload()
+            page.get_by_role("navigation").get_by_role("button", name="Selection").click()
+            expect(source).to_have_value("none")
+            source.select_option("blueprint")
+            expect(blueprint).to_have_value("6")
+            mode = page.get_by_label("Question selection", exact=True)
+            mode.select_option("random")
+            expect(source).to_have_value("none")
+            expect(source.locator("option[value=blueprint]")).to_have_count(0)
+            mode.select_option("blueprint")
+            expect(source).to_have_value("blueprint")
+            mode.select_option("manifest")
+            expect(source).to_be_hidden()
+            fmt = page.locator("#editor").get_by_label("File format", exact=True)
+            dpi = page.locator("#editor").get_by_label("PNG resolution (DPI)", exact=True)
+            expect(dpi).to_be_hidden()
+            fmt.select_option("png")
+            dpi.fill("96")
+            page.locator("#generate").click()
+            modal = page.locator("#modal")
+            modal.get_by_label("File format").select_option("pdf")
+            expect(modal.get_by_label("PNG resolution (DPI)")).to_be_hidden()
+            page.locator("#close-modal").click()
+            fmt.select_option("png")
+            expect(dpi).to_have_value("96")
+
     def test_quota_filters_use_project_values_and_print_options_are_independent(self):
         from playwright.sync_api import expect
 
@@ -418,12 +472,17 @@ class BrowserTests(unittest.TestCase):
             self.assertEqual(match, {"unit": ["Light", "Sound"], "difficulty": "Hard"})
             page.locator("#form-mode").click()
             count = page.get_by_label("Question count", exact=True)
+            size = page.get_by_label("Quota size", exact=True)
             for value in ("0", ""):
+                size.select_option("fixed")
                 count.fill(value)
                 page.get_by_role("button", name="Check selection").click()
+                expect(page.locator("#modal")).to_be_visible()
                 expect(page.locator("#modal li")).to_have_count(2)
                 self.assertEqual({s.split(" · ")[0] for s in page.locator("#modal li").all_text_contents()}, {"B", "C"})
                 page.locator("#close-modal").click()
+                expect(size).to_have_value("all")
+                expect(count).to_be_hidden()
 
             page.get_by_label("Unit · 2 selected", exact=True).click()
             for option in units.get_by_role("checkbox").all():
@@ -467,12 +526,14 @@ class BrowserTests(unittest.TestCase):
 
             page.locator("#form-mode").click()
             page.get_by_label("Random seed", exact=True).fill("77")
+            page.get_by_label("Quota size", exact=True).select_option("fixed")
             page.get_by_label("Question count", exact=True).fill("2")
             name.fill("Long quiz")
             with page.expect_response(lambda r: "/api/projects/" in r.url and r.request.method == "PUT" and r.ok):
                 save.click()
             row.get_by_role("button", name="Apply").click()
-            expect(page.get_by_label("Question count", exact=True)).to_have_value("")
+            expect(page.get_by_label("Quota size", exact=True)).to_have_value("all")
+            expect(page.get_by_label("Question count", exact=True)).to_be_hidden()
             page.locator("#raw-mode").click()
             self.assertEqual(json.loads(raw.input_value()), original)
             raw.fill("{")
@@ -628,8 +689,18 @@ class BrowserTests(unittest.TestCase):
                        for i, choice in enumerate(q["choices"], 1)]
                 self.assertEqual(row["choices"], ids)
             page.get_by_label("문항 선택", exact=True).select_option("manifest")
-            page.get_by_label("순서 파일 선택").set_input_files({
-                "name": "form.manifest.json", "mimeType": "application/json", "buffer": manifest})
+            picker = page.get_by_role("button", name="순서 파일 선택")
+            expect(picker.locator("svg")).to_be_visible()
+            def choose_manifest(contents):
+                with page.expect_file_chooser() as chooser:
+                    picker.click()
+                chooser.value.set_files({"name": "form.manifest.json", "mimeType": "application/json", "buffer": contents})
+            choose_manifest(b"{")
+            expect(page.get_by_role("alert").filter(has_text="JSON")).to_be_visible()
+            choose_manifest(manifest)
+            expect(page.get_by_text("form.manifest.json", exact=True)).to_be_visible()
+            expect(page.get_by_text("B형 순서 파일", exact=True)).to_be_visible()
+            expect(page.get_by_role("alert").filter(has_text="JSON")).to_be_hidden()
             page.get_by_role("button", name="출제 결과 확인").click()
             expect(modal.locator("ol li").first).to_be_visible()
             page.keyboard.press("Escape")

@@ -1168,6 +1168,95 @@ function quotaFilter(c, match, key, label, counts) {
   return el("div", { class: "field" }, el("span", {}, label), picker);
 }
 
+function scoreFields(c) {
+  const { settings, blueprint } = c.p;
+  const byQuota = settings.mode === "blueprint";
+  const choices = [["none", t("No target")], ["settings", t("Set for this exam")]];
+  if (byQuota) choices.push(["blueprint", t("Use blueprint total")]);
+  let source = settings.score_source;
+  if (source == null) {
+    source = settings.total_points == null ? "none" : "settings";
+    if (byQuota && Object.hasOwn(blueprint, "total_points")) {
+      source = settings.total_points != null && settings.total_points !== blueprint.total_points
+        ? "" : "blueprint";
+    }
+  } else if (!byQuota && source === "blueprint") {
+    source = "none";
+  }
+  if (!choices.some(([key]) => key === source)) {
+    source = "";
+    choices.unshift(["", t("Choose a source")]);
+  }
+  const selector = field(t("Score source"), source, (v) => {
+    if (v) mutate(c, () => (settings.score_source = v));
+  }, { choices });
+  if (source !== "settings" && source !== "blueprint") return [selector];
+  const owner = source === "settings" ? settings : blueprint;
+  const label = source === "settings" ? t("Target score") : t("Blueprint total points");
+  return [selector, field(label, owner.total_points, (v) => {
+    settings.score_source = source;
+    assign(owner, "total_points", v);
+    c.touch();
+  }, numeric)];
+}
+
+function quotaCountFields(c, rule) {
+  const all = () => rule.count == null || rule.count === 0 || String(rule.count).trim() === "";
+  const number = valueField(c, rule, "count", t("Question count"), numeric);
+  const input = number.querySelector("input");
+  const selector = field(t("Quota size"), all() ? "all" : "fixed", (v) => {
+    assign(rule, "count", v === "all" ? null : 1);
+    number.hidden = v === "all";
+    input.value = rule.count ?? "";
+    c.touch();
+  }, { choices: [["all", t("All matches")], ["fixed", t("Fixed count")]] });
+  number.hidden = all();
+  input.addEventListener("change", () => {
+    if (all()) {
+      selector.querySelector("select").value = "all";
+      number.hidden = true;
+    }
+  });
+  return [selector, number];
+}
+
+function manifestField(c) {
+  const settings = c.p.settings;
+  const heading = (manifest) => manifest?.form
+    ? t("Form {form} manifest", { form: manifest.form }) : t("Form manifest");
+  const label = el("span", {}, heading(settings.manifest));
+  const file = el("input", { type: "file", accept: ".json,application/json", hidden: true,
+    "aria-label": t("Form manifest") });
+  const error = el("p", { class: "error", role: "alert", hidden: true });
+  const status = el("span", { class: "asset-name muted", role: "status" });
+  if (settings.manifest) {
+    status.textContent = settings.manifest_filename ?? "";
+  }
+  file.onchange = async () => {
+    const selected = file.files[0];
+    if (!selected) return;
+    error.hidden = true;
+    try {
+      const manifest = JSON.parse(await selected.text());
+      if (![1, 2].includes(manifest?.version) || !Array.isArray(manifest.questions)) throw Error();
+      if (!file.isConnected || file.files[0] !== selected) return;
+      settings.manifest = manifest;
+      settings.manifest_filename = selected.name;
+      label.textContent = heading(manifest);
+      status.textContent = selected.name;
+      c.touch();
+    } catch {
+      if (!file.isConnected || file.files[0] !== selected) return;
+      error.textContent = t("Choose a valid form manifest JSON file.");
+      error.hidden = false;
+    }
+    file.value = "";
+  };
+  return el("div", { class: "field wide" }, label,
+    el("div", { class: "import-picker" }, file,
+      btn(t("Choose manifest"), () => file.click(), "folder-open", "btn file-picker"), status), error);
+}
+
 function selectionForm(c) {
   const s = c.p.settings,
     mode = s.mode ?? "all",
@@ -1196,54 +1285,11 @@ function selectionForm(c) {
     form.push(
       valueField(c, s, "count", t("Questions to draw"), { ...numeric, min: 1 }),
     );
-  if (
-    mode === "random" ||
-    mode === "blueprint" ||
-    (s.forms && mode !== "manifest")
-  )
-    form.push(
-      valueField(c, s, "seed", t("Random seed"), {
-        type: "number",
-        placeholder: "17",
-      }),
-    );
   if (mode === "manifest") {
-    const file = el("input", {
-      type: "file",
-      accept: ".json",
-      "aria-label": t("Choose manifest"),
-    });
-    file.onchange = async () => {
-      if (!file.files.length) return;
-      try {
-        const manifest = JSON.parse(await file.files[0].text());
-        if (![1, 2].includes(manifest?.version) || !Array.isArray(manifest.questions))
-          throw Error();
-        mutate(c, () => {
-          s.manifest = manifest;
-        });
-      } catch {
-        file.setCustomValidity(t("Choose a valid form manifest JSON file."));
-        file.reportValidity();
-      }
-    };
-    form.push(
-      el(
-        "label",
-        { class: "field wide" },
-        el(
-          "span",
-          {},
-          s.manifest
-            ? t("Form {form} manifest", { form: s.manifest.form })
-            : t("Form manifest"),
-        ),
-        file,
-      ),
-    );
+    form.push(manifestField(c));
   } else {
     form.push(
-      valueField(c, s, "total_points", t("Target score"), numeric),
+      el("div", { class: "fields wide" }, ...scoreFields(c)),
       field(
         t("Exam forms"),
         String(s.forms ?? ""),
@@ -1269,6 +1315,11 @@ function selectionForm(c) {
         }),
       );
     }
+    if (mode === "random" || mode === "blueprint" || s.forms) {
+      form.push(valueField(c, s, "seed", t("Random seed"), {
+        type: "number", placeholder: "17",
+      }));
+    }
   }
   const out = [panel(fields(...form))];
   if (mode === "blueprint") {
@@ -1289,10 +1340,7 @@ function selectionForm(c) {
               moves(c, quotas, i),
             ),
             fields(
-              valueField(c, rule, "count", t("Question count"), {
-                ...numeric,
-                placeholder: t("0 = all matches"),
-              }),
+              el("div", { class: "fields quota-size wide" }, ...quotaCountFields(c, rule)),
               field(
                 t("Type"),
                 match.type ?? "",
@@ -1327,13 +1375,6 @@ function selectionForm(c) {
             }),
           "plus",
         ),
-        valueField(
-          c,
-          plan,
-          "total_points",
-          t("Blueprint total points"),
-          numeric,
-        ),
       ),
     );
   }
@@ -1348,6 +1389,10 @@ function selectionForm(c) {
 }
 export function outputFields(c) {
   const s = c.p.settings;
+  const dpi = valueField(c, s, "dpi", t("PNG resolution (DPI)"), {
+    ...numeric, min: 36, max: 300, placeholder: "180",
+  });
+  dpi.hidden = s.format !== "png";
   return [
     field(
       t("Document"),
@@ -1363,6 +1408,7 @@ export function outputFields(c) {
       s.format ?? "pdf",
       (v) => {
         s.format = v;
+        dpi.hidden = v !== "png";
         c.touch();
       },
       {
@@ -1372,12 +1418,7 @@ export function outputFields(c) {
         ],
       },
     ),
-    valueField(c, s, "dpi", t("PNG resolution (DPI)"), {
-      ...numeric,
-      min: 36,
-      max: 300,
-      placeholder: "180",
-    }),
+    dpi,
   ];
 }
 export function drawForm(tab, c) {

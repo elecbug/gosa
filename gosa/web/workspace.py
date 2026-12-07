@@ -42,6 +42,8 @@ def render_message(stderr):
         return t("Check that the manifest matches the original question bank.")
     if detail.startswith("no selection satisfies"):
         return t("No selection satisfies both the question count and the target score.")
+    if detail == "conflicting expected point totals":
+        return t("The two saved totals differ. Choose a score source in Selection.")
     if detail.startswith(("quota ", "quotas ")):
         return t("Check the quotas and the number of matching questions.")
     question = re.match(r"exam\.questions\.jsonl:(\d+): (.*)", detail)
@@ -176,15 +178,32 @@ def _render(data, action, deadline, warning=None):
         "exam", "answer-key", "answer-sheet", "bundle"
     ) or fmt not in ("pdf", "png"):
         abort(400, t("Check the selection and output formats."))
-    dpi = numeric(settings, "dpi", 36, 300) or 180
+    dpi = 180
+    if action == "download" and fmt == "png":
+        dpi = numeric(settings, "dpi", 36, 300) or 180
     if action == "preview":
         fmt, dpi = "png", 150
         if document == "bundle":
             document = "exam"
+    blueprint = data["blueprint"]
+    total = None
+    if mode != "manifest":
+        source = settings.get("score_source")
+        if source not in (None, "none", "settings", "blueprint"):
+            abort(400, t("Choose a score source in Selection."))
+        if source in (None, "settings"):
+            if source == "settings" and settings.get("total_points") is None:
+                abort(400, t("Enter the target score in Selection."))
+            total = numeric(settings, "total_points", 0, 2**31 - 1)
+        if mode == "blueprint":
+            if source in ("none", "settings"):
+                blueprint = {key: value for key, value in blueprint.items() if key != "total_points"}
+            elif source == "blueprint" and blueprint.get("total_points") is None:
+                abort(400, t("Enter the blueprint total in Selection."))
     with TemporaryDirectory(prefix="exam-web-") as tmp:
         root = Path(tmp)
-        for key, suffix in (("metadata", "meta"), ("style", "style"), ("blueprint", "blueprint")):
-            (root / f"exam.{suffix}.json").write_text(json.dumps(data[key], ensure_ascii=False), encoding="utf-8")
+        for suffix, value in (("meta", data["metadata"]), ("style", data["style"]), ("blueprint", blueprint)):
+            (root / f"exam.{suffix}.json").write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
         (root / "exam.questions.jsonl").write_text(
             "\n".join(json.dumps(q, ensure_ascii=False) for q in data["questions"]), encoding="utf-8")
         assets = root / "figures"
@@ -214,7 +233,6 @@ def _render(data, action, deadline, warning=None):
         if mode in ("random", "blueprint") or (forms and action != "check"):
             seed = numeric(settings, "seed", -(2**53 - 1), 2**53 - 1)
             cmd.extend(["--seed", str(seed if seed is not None else 17)])
-        total = numeric(settings, "total_points", 0, 2**31 - 1) if mode != "manifest" else None
         if total is not None:
             cmd.extend(["--total-points", str(total)])
         if action == "check":

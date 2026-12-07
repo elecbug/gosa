@@ -458,6 +458,16 @@ h3 {
 .fields:lang(en) > .check {
   grid-column: 1 / -1;
 }
+.fields.quota-size {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.quota-size select {
+  padding-inline: 6px 20px;
+  background-position: right 4px center;
+}
+.quota-size:has(.field[hidden]) > .field:first-child {
+  grid-column: 1 / -1;
+}
 .field {
   display: grid;
   gap: 7px;
@@ -878,6 +888,7 @@ dialog .modal-heading {
 .import-picker {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .import-picker button {

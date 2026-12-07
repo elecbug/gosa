@@ -27,11 +27,13 @@ In **Selection**, choose a range, a random draw or a quota under **Question sele
 
 For **By quota**, open **Unit** or **Difficulty** in each quota and check the values to include. The number beside each value counts questions in the current project. A question may match any checked value within one field and must satisfy both fields when both are set. Leave a field unchecked to include all values and questions missing that field.
 
-Leave **Question count** blank or enter `0` to include every matching question. For example, select a unit and leave the count blank to print the whole unit. When quotas overlap, each question appears once. A positive count still draws exactly that many questions for the quota.
+Under **Quota size**, choose **All matches** to include an entire unit or **Fixed count** to enter the **Question count**. A blank count or `0` also selects all matches. When quotas overlap, each question appears once.
+
+Under **Score source**, choose **No target** to accept the selected questions’ total, or **Set for this exam** to enter a **Target score**. In quota mode, **Use blueprint total** lets you enter or reuse the total stored with the blueprint. Switching sources preserves both values and applies only the selected one. If an older project contains two different totals, select the source to use before generating the exam.
 
 At the bottom of **Selection**, enter a **Selection name** under **Saved selections** and choose **Save current settings**. Each entry stores this project's selection and output settings together with its quota blueprint or selected manifest. Choose **Apply** to restore a copy. To update an entry, save again with the same name and confirm. Saving or deleting an entry also saves the current project to your account. Exporting the full project includes the list.
 
-**Preview** shows the printed pages, starting with form A for a batch. Use **−** and **+** to zoom from 50% to 250%, or click the percentage to fit the page. **Generate exam → Generate and download** produces a PDF, a ZIP of PNG pages or a ZIP of the selected documents. To reprint a form, open the original bank, select **Replay a manifest** under **Question selection**, then choose that form’s manifest from the ZIP.
+**Preview** shows the printed pages, starting with form A for a batch. Use **−** and **+** to zoom from 50% to 250%, or click the percentage to fit the page. **Generate exam → Generate and download** produces a PDF, a ZIP of PNG pages or a ZIP of the selected documents. Choosing PNG under **File format** reveals **PNG resolution (DPI)**. To reprint a form, open the original bank, select **Replay a manifest** under **Question selection**, then use **Choose manifest** to load that form’s file from the ZIP. The filename appears beside the button.
 
 For a blank paper, use an empty bank with **All questions**. If assembly fails, the preview shows a blank form and the reason. Correct the input to download the exam.
 
@@ -48,7 +50,7 @@ For a blank paper, use an empty bank with **All questions**. If assembly fails, 
 | Selection blueprint | `<title>.blueprint.json` |
 | Output settings | `<title>.settings.json` |
 
-A full project contains the metadata, questions, stylesheet, blueprint, output settings, saved selections and Base64-encoded images.
+A full project contains the metadata, questions, stylesheet, blueprint, output settings, saved selections and Base64-encoded images. When exporting individual files, the output settings store the score source and exam target, and the blueprint stores its own total.
 
 ## Projects and style templates
 
