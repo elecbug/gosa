@@ -36,6 +36,33 @@ class StyleTests(unittest.TestCase):
         return ET.fromstring(xml).findall(".//{*}word")
 
     @unittest.skipUnless(shutil.which("pdftotext"), "PDF coordinates require pdftotext")
+    def test_unit_and_difficulty_above_each_prompt(self):
+        questions = [{"prompt": "Cedar", "unit": "Trees", "difficulty": "Easy",
+                      "subquestions": [{"prompt": "Birch", "difficulty": "Hard"}]},
+                     {"prompt": "Maple"}]
+        self.bank.write_text("\n".join(json.dumps(q) for q in questions), encoding="utf-8")
+        style = {"layout": {"columns": 1}}
+        baseline = self.pdf_words(style)
+        for unit, difficulty in product((False, True), repeat=2):
+            with self.subTest(unit=unit, difficulty=difficulty):
+                words = self.pdf_words({**style, "show": {"unit": unit, "difficulty": difficulty}})
+                labels = [w.text for w in words]
+                self.assertEqual(labels.count("Unit:"), int(unit))
+                self.assertEqual(labels.count("Difficulty:"), 2 * int(difficulty))
+                top = {w.text: float(w.attrib["yMin"]) for w in words}
+                for enabled, value, prompt in [(unit, "Trees", "Cedar"), (difficulty, "Easy", "Cedar"),
+                                               (difficulty, "Hard", "Birch")]:
+                    if enabled:
+                        self.assertLess(top[value], top[prompt])
+                        self.assertLess(top[prompt] - top[value], 25)
+                    else:
+                        self.assertNotIn(value, top)
+                if unit and difficulty:
+                    self.assertEqual(top["Trees"], top["Easy"])
+                if not unit and not difficulty:
+                    self.assertEqual([(w.text, w.attrib) for w in words], [(w.text, w.attrib) for w in baseline])
+
+    @unittest.skipUnless(shutil.which("pdftotext"), "PDF coordinates require pdftotext")
     def test_independent_header_and_footer_alignment(self):
         mm = 72 / 25.4
         anchors = {"left": 25 * mm, "right": (210 - 13) * mm, "center": 111 * mm}

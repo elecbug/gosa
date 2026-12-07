@@ -32,7 +32,7 @@ gosa examples/science.meta.json examples/science.questions.jsonl --style example
 | `alignment` | `date` and `page_numbers` default to `"right"`. Other fields default to `"left"`. | Choose `"left"`, `"center"` or `"right"` for each field below. Instructions, prompts, passages and choices also accept `"justify"`. |
 | `font_size_pt` | `title` 26, `body` 10 | Point sizes for the title and question text. Body size also applies to passages and choices. |
 | `colors` | `text` #192c32, `accent` #245850, `muted` #4f6265, `rule` #afbfbe, `instruction_background` #f0f5f3 | Six-digit hex color strings for text, accents, secondary labels, rules and the instruction panel. |
-| `show` | Field switches default to `true`, `column_divider` defaults to `false` | Select which fields and rules appear, as listed below. |
+| `show` | `unit`, `difficulty` and `column_divider` default to `false`. Other switches default to `true`. | Select which fields and rules appear, as listed below. |
 
 ## Alignment
 
@@ -70,6 +70,7 @@ Use JSON booleans in `show` to control visibility across the exam.
 | `candidate_fields` | All candidate information fields declared in the metadata, in their original order |
 | `page_numbers` | Current and total pages in the footer |
 | `points` | Point value in parentheses at the end of each prompt that specifies one |
+| `unit`, `difficulty` | Two independent switches for labels just above each exam question or subquestion. Only fields with a value appear. When both appear, they share a line. |
 | `answer_lines` | Ruled writing space below each question. Set this to `false` for a separate answer sheet. Setting it to `true` uses each question’s line count. |
 | `column_divider` | Set to `true` to draw a vertical line down the middle of the two-column gutter. It starts below the header and ends above the footer on each page. Single-column papers always use the full text width. |
 

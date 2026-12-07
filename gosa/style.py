@@ -24,7 +24,7 @@ DEFAULT_STYLE = {
         "title": True, "organization": True, "subject": True, "date": True,
         "duration_minutes": True, "instructions": True, "question_count": True,
         "candidate_fields": True, "page_numbers": True, "points": True, "answer_lines": True,
-        "column_divider": False,
+        "column_divider": False, "unit": False, "difficulty": False,
     },
     "colors": {
         "text": "#192c32", "accent": "#245850", "muted": "#4f6265",

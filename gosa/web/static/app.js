@@ -228,7 +228,7 @@ function draw() {
     open =
       editor.dataset.tab === tab
         ? new Set(
-            [...editor.querySelectorAll("details[open]")].map(
+            [...editor.querySelectorAll("details.editor-box[open]")].map(
               (d) => d.querySelector("summary").textContent,
             ),
           )
@@ -278,7 +278,7 @@ function draw() {
       note(t("Check this section in the JSON editor."));
       return;
     }
-    for (const d of editor.querySelectorAll("details"))
+    for (const d of editor.querySelectorAll("details.editor-box"))
       if (open.has(d.querySelector("summary").textContent)) d.open = true;
   }
   if (tab === "selection") editor.append(savedSelectionsPanel());
@@ -916,7 +916,14 @@ function generate() {
     "download",
     "primary",
   );
-  showDialog(t("Generate exam"), fields(...outputFields(ctx())), go);
+  const output = outputFields({
+    ...ctx(),
+    touch: () => {
+      touch();
+      if (tab === "selection" && !rawChanged) draw();
+    },
+  });
+  showDialog(t("Generate exam"), fields(...output), go);
 }
 function applyLanguage({ language, preference }) {
   languagePreference = preference;
@@ -1060,9 +1067,6 @@ async function init() {
     },
     true,
   );
-  modal.addEventListener("close", () => {
-    if (!rawChanged) draw();
-  });
   window.addEventListener("beforeunload", (e) => {
     if (dirty) {
       e.preventDefault();

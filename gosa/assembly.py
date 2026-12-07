@@ -59,12 +59,21 @@ def _draw_quotas(bank, quotas, rng, target=None):
             raise ExamError(f"quota {i}: count must be a positive integer")
         if not isinstance(match, dict) or match.keys() - {"unit", "difficulty", "type", "points"}:
             raise ExamError(f"quota {i}: match accepts unit, difficulty, type and points")
+        filters = {}
         for key, value in match.items():
-            if key == "points" and (type(value) is not int or value < 0):
-                raise ExamError(f"quota {i}: points must be a nonnegative integer")
-            if key != "points" and (not isinstance(value, str) or not value.strip()):
+            if key in ("unit", "difficulty") and isinstance(value, list):
+                if any(not isinstance(item, str) or not item.strip() for item in value):
+                    raise ExamError(f"quota {i}: {key} entries must be nonempty strings")
+                if value:
+                    filters[key] = set(value)
+                continue
+            if key == "points":
+                if type(value) is not int or value < 0:
+                    raise ExamError(f"quota {i}: points must be a nonnegative integer")
+            elif not isinstance(value, str) or not value.strip():
                 raise ExamError(f"quota {i}: {key} must be a nonempty string")
-        candidates = [n for n, q in enumerate(bank) if all(q[k] == v for k, v in match.items())]
+            filters[key] = {value}
+        candidates = [n for n, q in enumerate(bank) if all(q[k] in allowed for k, allowed in filters.items())]
         if len(candidates) < count:
             raise ExamError(f"quota {i}: requested {count}, only {len(candidates)} match {match}")
         if len(slot_rules) + count > len(bank):

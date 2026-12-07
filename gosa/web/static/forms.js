@@ -83,6 +83,8 @@ const styleLabels = () => ({
   candidate_fields: t("Candidate fields"),
   page_numbers: t("Page numbers"),
   points: t("Points"),
+  unit: t("Unit above question"),
+  difficulty: t("Difficulty above question"),
   column_divider: t("Column divider"),
 });
 function valueField(c, obj, key, label, options = {}) {
@@ -1108,6 +1110,64 @@ function stylesForm(c) {
     ),
   ];
 }
+function quotaValueCounts(questions, key) {
+  const counts = new Map();
+  for (const question of questions) {
+    const value = question?.[key];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const name = value.trim();
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function closeQuotaPickerOutside(event) {
+  const open = document.querySelector(".quota-picker[open]");
+  if (open && !open.contains(event.target)) open.open = false;
+}
+document.addEventListener("pointerdown", closeQuotaPickerOutside);
+document.addEventListener("focusin", closeQuotaPickerOutside);
+
+function quotaFilter(c, match, key, label, counts) {
+  const current = match[key];
+  const selected = new Set(Array.isArray(current) ? current : current ? [current] : []);
+  const values = [...new Set([...counts.keys(), ...selected])];
+  values.sort(new Intl.Collator(document.documentElement.lang, { numeric: true }).compare);
+
+  const summary = el("summary");
+  function updateSummary() {
+    const value = selected.size > 1 ? t("{n} selected", { n: selected.size })
+      : [...selected][0] ?? t("All");
+    summary.textContent = value;
+    summary.setAttribute("aria-label", label + " · " + value);
+  }
+  updateSummary();
+  const options = el("div", { class: "quota-options", role: "group", "aria-label": label });
+  for (const value of values) {
+    const option = check(el("span", {}, value), selected.has(value), (checked) => {
+      if (checked) selected.add(value);
+      else selected.delete(value);
+      const next = [...selected];
+      assign(match, key, next.length > 1 ? next : next[0] ?? null);
+      updateSummary();
+      c.touch();
+    });
+    option.append(el("small", {}, counts.get(value) ?? 0));
+    options.append(option);
+  }
+  if (!values.length) options.append(el("span", {}, t("No values in this question bank.")));
+
+  const picker = el("details", { class: "quota-picker", name: "quota-filter" }, summary, options);
+  picker.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && picker.open) {
+      picker.open = false;
+      summary.focus();
+      event.preventDefault();
+    }
+  });
+  return el("div", { class: "field" }, el("span", {}, label), picker);
+}
+
 function selectionForm(c) {
   const s = c.p.settings,
     mode = s.mode ?? "all",
@@ -1211,7 +1271,9 @@ function selectionForm(c) {
     }
   }
   const out = [panel(fields(...form))];
-  if (mode === "blueprint")
+  if (mode === "blueprint") {
+    const units = quotaValueCounts(c.p.questions, "unit");
+    const difficulties = quotaValueCounts(c.p.questions, "difficulty");
     out.push(
       panel(
         heading(t("Selection blueprint")),
@@ -1251,8 +1313,8 @@ function selectionForm(c) {
                   ],
                 },
               ),
-              valueField(c, match, "unit", t("Unit")),
-              valueField(c, match, "difficulty", t("Difficulty")),
+              quotaFilter(c, match, "unit", t("Unit"), units),
+              quotaFilter(c, match, "difficulty", t("Difficulty"), difficulties),
               valueField(c, match, "points", t("Points per question"), numeric),
             ),
           );
@@ -1274,6 +1336,7 @@ function selectionForm(c) {
         ),
       ),
     );
+  }
   out.push(
     panel(
       heading(t("Output")),

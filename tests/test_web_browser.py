@@ -379,6 +379,68 @@ class BrowserTests(unittest.TestCase):
             page.locator("#raw-mode").click()
             self.assertNotIn("work_space_mm", json.loads(page.locator("#raw-text").input_value())[1])
 
+    def test_quota_filters_use_project_values_and_print_options_are_independent(self):
+        from playwright.sync_api import expect
+
+        with workspace_page(locale="en-US") as page:
+            nav = page.get_by_role("navigation")
+            nav.get_by_role("button", name="Question bank").click()
+            raw = page.locator("#raw-text")
+            page.locator("#raw-mode").click()
+            questions = [{"id": "A", "prompt": "Alpha", "unit": " Light ", "difficulty": "Easy"},
+                         {"id": "B", "prompt": "Beta", "unit": "Light", "difficulty": "Hard"},
+                         {"id": "C", "prompt": "Gamma", "unit": "Sound", "difficulty": "Hard"},
+                         {"id": "D", "prompt": "Delta"}]
+            raw.fill(json.dumps(questions))
+            page.locator("#form-mode").click()
+            nav.get_by_role("button", name="Selection").click()
+            page.locator("#raw-mode").click()
+            raw.fill(json.dumps({"settings": {"mode": "blueprint"},
+                                 "blueprint": {"quotas": [{"count": 2, "match": {"unit": "Old unit"}}]}}))
+            page.locator("#form-mode").click()
+            page.get_by_label("Unit · Old unit", exact=True).click()
+            units = page.get_by_role("group", name="Unit", exact=True)
+            expect(units.get_by_role("checkbox")).to_have_count(3)
+            old = units.get_by_role("checkbox", name="Old unit 0")
+            expect(old).to_be_checked()
+            old.uncheck()
+            units.get_by_role("checkbox", name="Light 2").check()
+            units.get_by_role("checkbox", name="Sound 1").check()
+            page.get_by_role("heading", name="Selection blueprint").click()
+            expect(units).to_be_hidden()
+            page.get_by_label("Difficulty · All", exact=True).click()
+            hard = page.get_by_role("checkbox", name="Hard 2")
+            hard.check()
+            hard.press("Escape")
+            expect(page.get_by_label("Difficulty · Hard", exact=True)).to_be_focused()
+            page.locator("#raw-mode").click()
+            match = json.loads(raw.input_value())["blueprint"]["quotas"][0]["match"]
+            self.assertEqual(match, {"unit": ["Light", "Sound"], "difficulty": "Hard"})
+            page.locator("#form-mode").click()
+            page.get_by_role("button", name="Check selection").click()
+            expect(page.locator("#modal li")).to_have_count(2)
+            self.assertEqual({s.split(" · ")[0] for s in page.locator("#modal li").all_text_contents()}, {"B", "C"})
+            page.locator("#close-modal").click()
+
+            page.get_by_label("Unit · 2 selected", exact=True).click()
+            for option in units.get_by_role("checkbox").all():
+                option.uncheck()
+            page.locator("#raw-mode").click()
+            self.assertEqual(json.loads(raw.input_value())["blueprint"]["quotas"][0]["match"], {"difficulty": "Hard"})
+            page.locator("#form-mode").click()
+            nav.get_by_role("button", name="Style").click()
+            page.get_by_text("Visibility", exact=True).click()
+            unit_switch = page.get_by_role("checkbox", name="Unit above question")
+            level_switch = page.get_by_role("checkbox", name="Difficulty above question")
+            expect(unit_switch).not_to_be_checked()
+            expect(level_switch).not_to_be_checked()
+            unit_switch.check()
+            expect(level_switch).not_to_be_checked()
+            level_switch.check()
+            page.locator("#raw-mode").click()
+            show = json.loads(raw.input_value())["show"]
+            self.assertTrue(show["unit"] and show["difficulty"])
+
     def test_saved_selections_restore_settings_and_blueprint_after_reload(self):
         from playwright.sync_api import expect
 

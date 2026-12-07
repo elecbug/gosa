@@ -52,6 +52,29 @@ class AssessmentTests(unittest.TestCase):
         report = check_exam(self.meta, self.bank, random_count=3)
         self.assertEqual(report, check_exam(self.meta, self.bank, random_count=3, seed=report["seed"]))
 
+    def test_quota_matches_multiple_units_and_difficulties(self):
+        for record, (unit, level) in zip(self.records, [("lab", "easy"), ("field", "hard"),
+                                                        ("lab", "medium"), ("studio", "easy")]):
+            record.update(unit=unit, difficulty=level)
+        self.write_bank()
+        match = {"unit": ["lab", "field"], "difficulty": ["easy", "hard", "hard"]}
+        for condition, count, expected in [
+            (match, 2, {"A", "B"}),
+            ({**match, "points": 3, "type": "written"}, 1, {"B"}),
+            ({"unit": [], "difficulty": "medium"}, 1, {"C"}),
+        ]:
+            with self.subTest(match=condition):
+                self.plan.write_text(json.dumps({"quotas": [{"count": count, "match": condition}]}))
+                report = check_exam(self.meta, self.bank, blueprint_path=self.plan)
+                self.assertEqual({q["id"] for q in report["questions"]}, expected)
+                self.assertEqual(report["quotas"][0]["available"], count)
+        for key, invalid in [("unit", ["lab", " "]), ("difficulty", [{}]), ("type", ["choice"]),
+                             ("points", [2])]:
+            with self.subTest(key=key):
+                self.plan.write_text(json.dumps({"quotas": [{"count": 1, "match": {key: invalid}}]}))
+                with self.assertRaisesRegex(ExamError, key):
+                    check_exam(self.meta, self.bank, blueprint_path=self.plan)
+
     def test_invalid_plans_and_bank_data_fail_before_publication(self):
         self.plan.write_text('{"quotas":[{"count":2,"match":{"type":"choice"}},{"count":1,"match":{"unit":"lab"}}]}')
         with self.assertRaisesRegex(ExamError, "distinct"):

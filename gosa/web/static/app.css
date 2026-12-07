@@ -451,7 +451,8 @@ h3 {
     minmax(min(100%, max(40%, var(--field-min-width, 11rem))), 1fr)
   );
 }
-.fields:lang(en) {
+.fields:lang(en),
+.checks:lang(en) {
   --field-min-width: 13.5rem;
 }
 .fields:lang(en) > .check {
@@ -507,6 +508,53 @@ textarea {
 .checks {
   display: grid;
   gap: 12px;
+}
+.quota-picker {
+  position: relative;
+  min-width: 0;
+}
+.quota-picker > summary {
+  border: 1px solid #cdd6ce;
+  border-radius: 7px;
+  background: white;
+  padding: 9px 10px;
+  font-size: 0.94rem;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  list-style-position: inside;
+}
+.quota-options {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 3px) 0 auto;
+  display: grid;
+  max-height: min(16rem, 45vh);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: white;
+  box-shadow: 0 4px 12px #193c321a;
+}
+.quota-options .check, .quota-options > span {
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.quota-options .check {
+  cursor: pointer;
+}
+.quota-options .check:hover, .quota-options .check:focus-within {
+  background: var(--mint);
+}
+.quota-options input {
+  flex: none;
+}
+.quota-options small {
+  margin-inline-start: auto;
+  color: var(--muted);
 }
 .tags {
   display: flex;

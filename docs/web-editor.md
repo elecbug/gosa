@@ -19,9 +19,13 @@ In **Style → Typography and alignment → Footer alignment**, set **Page numbe
 
 Set **Written workspace (mm)** under **Style → Margins and spacing** to reserve unruled space for each written response. In **Question bank**, leave **Workspace source** on **Use stylesheet** or choose **Custom height** and enter **Workspace (mm)** for that question or subquestion. Enter zero to remove the extra space.
 
+Under **Style → Visibility**, enable **Unit above question** or **Difficulty above question** to print those values just above each exam prompt. Both switches start off. Questions without a value leave no extra space.
+
 ## Selection, preview and download
 
 In **Selection**, choose a range, a random draw or a quota under **Question selection**. **Check selection** shows the resulting question count and score. Under **Exam forms**, choose how many forms to generate and whether to shuffle questions. Choices keep their original numbers on every form. The web editor uses seed 17 when the seed field is empty.
+
+For **By quota**, open **Unit** or **Difficulty** in each quota and check the values to include. The number beside each value counts questions in the current project. A question may match any checked value within one field and must satisfy both fields when both are set. Leave a field unchecked to include all values and questions missing that field.
 
 At the bottom of **Selection**, enter a **Selection name** under **Saved selections** and choose **Save current settings**. Each entry stores this project's selection and output settings together with its quota blueprint or selected manifest. Choose **Apply** to restore a copy. To update an entry, save again with the same name and confirm. Saving or deleting an entry also saves the current project to your account. Exporting the full project includes the list.
 

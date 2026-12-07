@@ -331,6 +331,17 @@
 
 #let question(number, q, width, sub: false) = {
   if "shared_blocks" in q and not q.shared_span { shared-passage(number, q) }
+  let details = ()
+  if show-field.unit and q.unit != "" {
+    details.push((if ko { "단원: " } else { "Unit: " }) + q.unit)
+  }
+  if show-field.difficulty and q.difficulty != "" {
+    details.push((if ko { "난이도: " } else { "Difficulty: " }) + q.difficulty)
+  }
+  if details.len() > 0 {
+    block(width: 100%, sticky: true, above: 0pt, below: 1mm,
+      aligned(style.alignment.prompt, text(size: 0.85em, fill: muted, details.join("  ·  "))))
+  }
   let label = if sub { numbering("(a)", number) } else { question-label(number) }
   aligned(style.alignment.prompt, [
     #text(size: 1.1em, weight: "bold", fill: accent, label)~#prose(q.prompt)#score(q.points)

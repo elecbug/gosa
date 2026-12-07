@@ -32,7 +32,7 @@ gosa examples/science.meta.json examples/science.questions.jsonl --style example
 | `alignment` | `date`와 `page_numbers`는 기본 `"right"`, 나머지는 기본 `"left"` | 아래 각 항목을 `"left"`, `"center"`, `"right"`로 정렬합니다. 안내문·문제·지문·선지에는 `"justify"`도 쓸 수 있습니다. |
 | `font_size_pt` | `title` 26, `body` 10 | 제목과 본문 크기(pt). 본문 크기는 지문과 선지에도 적용됩니다. |
 | `colors` | `text` #192c32, `accent` #245850, `muted` #4f6265, `rule` #afbfbe, `instruction_background` #f0f5f3 | 본문, 강조, 보조 글자, 구분선과 안내문 배경 색상(6자리 16진수) |
-| `show` | `column_divider` 기본 `false`, 나머지 기본 `true` | 아래 표의 항목별 표시 여부 |
+| `show` | `unit`, `difficulty`, `column_divider` 기본 `false`, 나머지 기본 `true` | 아래 표의 항목별 표시 여부 |
 
 ## 정렬
 
@@ -70,6 +70,7 @@ gosa examples/science.meta.json examples/science.questions.jsonl --style example
 | `candidate_fields` | 메타데이터에 입력한 순서대로 표시할 수험자 정보 칸 전체 |
 | `page_numbers` | 꼬리말의 현재/전체 페이지 |
 | `points` | 배점이 있는 각 문제 끝의 괄호 배점 |
+| `unit`, `difficulty` | 시험지에서 문제와 소문항 본문 바로 위에 단원과 난이도를 각각 표시합니다. 값이 있는 항목만 인쇄하며 두 항목을 함께 표시할 때는 한 줄에 배치합니다. |
 | `answer_lines` | 문제 아래의 필기 줄. `false`로 숨기고 `true`로 문항별 줄 수를 적용합니다. |
 | `column_divider` | 2단 영역의 가운데 세로 구분선. 머리말 아래부터 꼬리말 위까지 표시하며 1단은 본문 전체 너비를 사용합니다. |
 

@@ -43,7 +43,7 @@ PDF is the default format. Its output path is a file and generating it again rep
 
 ### Draw by quota and check the score
 
-Use a UTF-8 blueprint JSON file to draw specified numbers of questions without replacement. All fields in a rule’s `match` must match exactly. Supported filters are `unit`, `difficulty`, `type` and integer `points`. An empty match accepts any question. Overlapping rules allocate distinct questions and report an error if the combination cannot be filled.
+Use a UTF-8 blueprint JSON file to draw specified numbers of questions without replacement. A question must satisfy every field in a rule’s `match`. For `unit` and `difficulty`, give one string or an array of alternatives. For example, `{"unit": ["Light", "Sound"], "difficulty": "Easy"}` draws easy questions from either unit. Leave `unit` or `difficulty` empty (`[]`) or omit it to accept any value for that field. The `type` string and integer `points` are exact matches. An empty match accepts any question. Overlapping rules allocate distinct questions and report an error if the combination cannot be filled.
 
 ```json
 {
