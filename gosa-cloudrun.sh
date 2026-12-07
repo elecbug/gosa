@@ -17,7 +17,8 @@ Usage: ./gosa-cloudrun.sh <command> [argument]
   check   Verify health and login enforcement (set GOSA_CHECK_COOKIE_FILE to test a PDF)
   logs    Read the latest 50 service log entries
 
-Set PROJECT_ID explicitly. REGION defaults to asia-northeast3, SERVICE to gosa.
+Set PROJECT_ID or put the project ID on one line in the repository's .PROJECT_ID file.
+A nonempty PROJECT_ID takes precedence. REGION defaults to asia-northeast3, SERVICE to gosa.
 For the initial deploy, export GOSA_INVITE_SECRET as name:version, or as an empty string
 to allow open registration. See docs/cloud-run.md for setup and permissions.
 HELP
@@ -29,16 +30,24 @@ case "${1:-help}" in
   *) usage >&2; exit 2 ;;
 esac
 
-: "${PROJECT_ID:?Set PROJECT_ID to the target Google Cloud project ID}"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+if [[ -z "${PROJECT_ID:-}" ]]; then
+  [[ -f "$ROOT/.PROJECT_ID" && -r "$ROOT/.PROJECT_ID" ]] ||
+    die "Set PROJECT_ID or put the target Google Cloud project ID in $ROOT/.PROJECT_ID."
+  stored_id="$(<"$ROOT/.PROJECT_ID")"
+  [[ "$stored_id" =~ ^[[:space:]]*([^[:space:]]+)[[:space:]]*$ ]] ||
+    die "Expected a single project ID in $ROOT/.PROJECT_ID."
+  export PROJECT_ID="${BASH_REMATCH[1]}"
+fi
 REGION="${REGION:-asia-northeast3}"
 SERVICE="${SERVICE:-gosa}"
 DATABASE="${GOSA_FIRESTORE_DATABASE:-gosa}"
 BUCKET="${GOSA_STORAGE_BUCKET:-${PROJECT_ID}-gosa-projects}"
 RUNTIME="gosa-run@${PROJECT_ID}.iam.gserviceaccount.com"
 BUILDER="gosa-build@${PROJECT_ID}.iam.gserviceaccount.com"
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cloud() { gcloud --project="$PROJECT_ID" "$@"; }
-die() { printf '%s\n' "$*" >&2; exit 1; }
 
 ensure_account() {
   if ! cloud iam service-accounts describe "$1@${PROJECT_ID}.iam.gserviceaccount.com" --format=none 2>/dev/null; then

@@ -8,8 +8,10 @@ Google Cloud Shell에서 GOSA 저장소를 연 뒤 아래 명령을 실행하세
 
 결제가 연결된 Google Cloud 프로젝트를 선택하고 GOSA 전용 데이터베이스와 버킷을 사용하세요. 기본값은 서울 리전, 서비스명과 데이터베이스명 `gosa`, 버킷명 `PROJECT_ID-gosa-projects`입니다. 변경하려면 준비 단계 전에 `REGION`, `SERVICE`, `GOSA_FIRESTORE_DATABASE`, `GOSA_STORAGE_BUCKET`을 환경 변수로 지정하고 다음 배포에서도 같은 값을 사용하세요. 웹 인스턴스가 0개일 때도 Firestore, 버킷, 빌드 및 이미지 보관 비용이 발생할 수 있습니다.
 
+Cloud Shell에서 배포할 프로젝트를 선택한 뒤, 저장소 루트에서 프로젝트 ID를 한 번 저장하세요. Git은 `.PROJECT_ID`를 제외합니다. 새 셸에서도 저장된 ID를 사용하며, 특정 명령에 다른 프로젝트를 지정하려면 `PROJECT_ID` 환경 변수를 설정하세요.
+
 ```bash
-export PROJECT_ID='your-google-cloud-project-id'
+gcloud config get-value project > .PROJECT_ID
 export REGION=asia-northeast3
 ./gosa-cloudrun.sh setup
 ```
@@ -50,10 +52,9 @@ API 활성화, Firestore·버킷 생성, 서비스 계정 생성, IAM 역할 부
 
 ## 업데이트와 기존 데이터
 
-기존 서비스를 업데이트하려면 Cloud Shell에서 해당 Google Cloud 프로젝트를 선택하고, 처음 배포했을 때와 같은 `REGION`과 `SERVICE`를 사용하세요. GOSA 저장소에서 다음 명령을 실행합니다.
+기존 서비스를 업데이트하려면 저장된 `.PROJECT_ID`를 사용하거나 `PROJECT_ID` 환경 변수를 지정하세요. 처음 배포했을 때와 같은 `REGION`과 `SERVICE`를 사용합니다. GOSA 저장소에서 다음 명령을 실행하세요.
 
 ```bash
-export PROJECT_ID="$(gcloud config get-value project)"
 ./gosa-cloudrun.sh update-deploy
 ./gosa-cloudrun.sh check
 ```

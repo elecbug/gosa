@@ -8,8 +8,10 @@ Run the commands below from a GOSA checkout in Google Cloud Shell. The web edito
 
 Choose a Google Cloud project with billing enabled. Use a dedicated database and bucket for GOSA. The defaults are the Seoul region, service and database named `gosa`, and bucket `PROJECT_ID-gosa-projects`. To change them, export `REGION`, `SERVICE`, `GOSA_FIRESTORE_DATABASE` or `GOSA_STORAGE_BUCKET` before setup and keep those values for subsequent deployments. Firestore, Storage, builds and image storage may incur charges even when the web service scales to zero.
 
+With the intended project selected in Cloud Shell, save its ID once in the root of your checkout. Git ignores `.PROJECT_ID`. Each new shell can use the saved ID. To override it for a command, set `PROJECT_ID` in the environment.
+
 ```bash
-export PROJECT_ID='your-google-cloud-project-id'
+gcloud config get-value project > .PROJECT_ID
 export REGION=asia-northeast3
 ./gosa-cloudrun.sh setup
 ```
@@ -50,10 +52,9 @@ After deployment, use the same `PROJECT_ID`, `REGION` and `SERVICE`. The default
 
 ## Updates and existing data
 
-For an existing service, select its Google Cloud project in Cloud Shell and use the same `REGION` and `SERVICE` as the initial deployment. From the GOSA checkout, run:
+For an existing service, use its saved `.PROJECT_ID` or export `PROJECT_ID`. Use the same `REGION` and `SERVICE` as the initial deployment. Run the following commands from the GOSA checkout.
 
 ```bash
-export PROJECT_ID="$(gcloud config get-value project)"
 ./gosa-cloudrun.sh update-deploy
 ./gosa-cloudrun.sh check
 ```
