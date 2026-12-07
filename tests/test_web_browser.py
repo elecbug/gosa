@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 @contextmanager
-def workspace_page(locale="ko-KR", **config):
+def workspace_page(locale="ko-KR", signed_in=True, **config):
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import make_server
     from gosa.web.app import create_app
@@ -24,7 +24,12 @@ def workspace_page(locale="ko-KR", **config):
         try:
             context = browser.new_context(accept_downloads=True, locale=locale)
             page = context.new_page()
-            page.goto(f"http://127.0.0.1:{server.server_port}")
+            url = f"http://127.0.0.1:{server.server_port}"
+            if signed_in:
+                response = context.request.post(url + "/api/auth/register", headers={"X-Exam-Editor": "1"},
+                                                data={"username": "ExamWriter", "password": "example-test-pass"})
+                assert response.ok, response.text()
+            page.goto(url)
             yield page
         finally:
             browser.close()
@@ -159,41 +164,54 @@ class BrowserTests(unittest.TestCase):
     def test_signing_in_and_out_switches_language_with_the_account(self):
         from playwright.sync_api import expect
 
-        with workspace_page(locale="en-GB", INVITE_CODE="Ab0XYz19") as page:
+        with workspace_page(locale="en-GB", signed_in=False, INVITE_CODE="Ab0XYz19") as page:
             language = page.locator("#ui-language")
-            modal = page.locator("#modal")
-            expect(page.locator("html")).to_have_attribute("lang", "en")
+            expect(page.get_by_role("heading", name="Sign in")).to_be_visible()
+            expect(page.locator("#editor, #paper, #generate")).to_have_count(0)
             expect(language).to_have_value("auto")
-            page.locator("#account").click()
-            modal.get_by_role("button", name="Create an account").click()
-            modal.get_by_label("Username").fill("ExamWriter")
-            modal.get_by_label("Password (at least 8 characters)").fill("example-test-pass")
-            invite = modal.get_by_label("Invitation code")
+            self.assertFalse(page.evaluate("performance.getEntriesByType('resource').some(r => r.name.includes('/api/'))"))
+            language.select_option("ko")
+            expect(page.get_by_role("heading", name="로그인")).to_be_visible()
+            language.select_option("en")
+            page.get_by_role("link", name="Create an account").click()
+            page.get_by_label("Username").fill("ExamWriter")
+            page.get_by_label("Password (at least 8 characters)").fill("example-test-pass")
+            invite = page.get_by_label("Invitation code")
             invite.fill("ab0XYz19")
-            modal.get_by_role("button", name="Create account and sign in").click()
-            expect(modal.locator("#modal-error")).to_have_text("Enter a valid invitation code.")
+            page.get_by_role("button", name="Create account and sign in").click()
+            expect(page.get_by_role("alert")).to_have_text("Enter a valid invitation code.")
             invite.fill("Ab0XYz19")
-            modal.get_by_role("button", name="Create account and sign in").click()
+            page.get_by_role("button", name="Create account and sign in").click()
             expect(page.locator("#account")).to_have_text("ExamWriter")
             language.select_option("ko")
             expect(page.locator("html")).to_have_attribute("lang", "ko")
-            page.reload()
-            expect(page.get_by_role("heading", name="시험 정보")).to_be_visible()
+            page.get_by_label("시험지 제목", exact=True).fill("Stored exam")
+            page.locator("#save").click()
+            expect(page.locator("#save-state")).to_have_text("저장됨")
+            link = page.url
+            other = page.context.new_page()
+            other.goto(link)
+            expect(other.get_by_label("시험지 제목", exact=True)).to_have_value("Stored exam")
             page.locator("#account").click()
-            modal.get_by_role("button", name="로그아웃").click()
-            expect(page.locator("html")).to_have_attribute("lang", "en")
-            expect(language).to_have_value("auto")
-            page.get_by_label("Exam title", exact=True).fill("Ongoing draft")
-            page.locator("#account").click()
-            modal.get_by_label("Username").fill("ExamWriter")
-            modal.get_by_label("Password", exact=True).fill("example-test-pass")
-            expect(modal.get_by_label("Invitation code")).to_have_count(0)
-            modal.get_by_role("button", name="Sign in", exact=True).click()
-            expect(page.get_by_label("시험지 제목", exact=True)).to_have_value("Ongoing draft")
+            page.get_by_role("button", name="로그아웃").click()
+            for tab in (page, other):
+                expect(tab.get_by_role("heading", name="Sign in")).to_be_visible()
+                expect(tab.locator("#editor, #paper")).to_have_count(0)
+            expect(language).to_have_value("en")
+            page.goto(link)
+            page.get_by_label("Username").fill("ExamWriter")
+            page.get_by_label("Password", exact=True).fill("wrong-password")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            expect(page.get_by_role("alert")).to_have_text("Check your username or password.")
+            page.get_by_label("Password", exact=True).fill("example-test-pass")
+            expect(page.get_by_label("Invitation code")).to_have_count(0)
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            expect(page.get_by_label("시험지 제목", exact=True)).to_have_value("Stored exam")
             expect(language).to_have_value("ko")
-            language.select_option("auto")
-            expect(page.locator("html")).to_have_attribute("lang", "en")
-            expect(page.get_by_label("Exam title", exact=True)).to_have_value("Ongoing draft")
+            page.context.clear_cookies(name="exam_session")
+            page.locator("#refresh").click()
+            expect(page.get_by_role("heading", name="Sign in")).to_be_visible()
+            expect(page.locator("#editor, #paper")).to_have_count(0)
 
     def test_responsive_editor_and_language_control_alignment(self):
         from playwright.sync_api import expect
@@ -300,15 +318,6 @@ class BrowserTests(unittest.TestCase):
 
         with workspace_page(locale="en-US") as page:
             page.on("dialog", lambda dialog: dialog.accept())
-            page.locator("#account").click()
-            modal = page.locator("#modal")
-            modal.get_by_role("button", name="Create an account").click()
-            modal.get_by_label("Username").fill("PresetWriter")
-            expect(modal.get_by_label("Invitation code")).to_have_count(0)
-            modal.get_by_label("Password (at least 8 characters)").fill("example-test-pass")
-            modal.get_by_role("button", name="Create account and sign in").click()
-            expect(page.locator("#account")).to_have_text("PresetWriter")
-
             selection = page.get_by_role("navigation").get_by_role("button", name="Selection")
             selection.click()
             page.locator("#raw-mode").click()
@@ -362,7 +371,7 @@ class BrowserTests(unittest.TestCase):
             second.get_by_role("button", name="Apply").click()
             expect(page.get_by_label("Random seed", exact=True)).to_have_value("81")
 
-    def test_guest_saved_selection_survives_full_project_export_and_import(self):
+    def test_saved_selection_survives_full_project_export_and_import(self):
         from playwright.sync_api import expect
 
         with workspace_page() as page:
@@ -382,7 +391,7 @@ class BrowserTests(unittest.TestCase):
             saved, = json.loads(contents)["selection_presets"]
             self.assertEqual(saved["name"], "홀수")
             self.assertEqual(saved["settings"]["range"], "1,3")
-            page.reload()
+            page.goto(page.url.split("#")[0])
             selection.click()
             expect(page.get_by_role("heading", name="저장된 출제 설정")).to_be_visible()
             expect(page.get_by_text("홀수", exact=True)).to_have_count(0)
@@ -437,9 +446,7 @@ class BrowserTests(unittest.TestCase):
             page.get_by_label("Range", exact=True).fill("9999")
             expect(page.locator("#preview-note")).to_contain_text("Blank preview · Enter a range")
             page.locator("#save").click()
-            expect(page.locator("#modal-title")).to_have_text("Sign in")
-            expect(page.get_by_label("Username")).to_be_visible()
-            # A fresh page in this browser uses the same preference before login.
+            expect(page.locator("#save-state")).to_have_text("Saved")
             other = page.context.new_page()
             other.goto(page.url)
             expect(other.get_by_role("heading", name="Exam details")).to_be_visible()
@@ -510,10 +517,6 @@ class BrowserTests(unittest.TestCase):
             style = {"layout": {"columns": 1}, "show": {"points": False}}
             page.locator("#raw-text").fill(json.dumps(style))
             page.get_by_role("button", name="내 스타일 템플릿").click()
-            modal.get_by_role("button", name="새 계정 만들기").click()
-            modal.get_by_label("아이디").fill("TemplateWriter")
-            modal.get_by_label("비밀번호 (8자 이상)").fill("example-test-pass")
-            modal.get_by_role("button", name="가입하고 로그인").click()
             modal.get_by_label("새 템플릿 이름").fill("단답형")
             modal.get_by_role("button", name="현재 스타일 저장").click()
             expect(modal).not_to_be_visible()
@@ -672,14 +675,8 @@ class BrowserTests(unittest.TestCase):
         with workspace_page(locale="en-US") as page:
             title = page.get_by_label("Exam title", exact=True)
             title.fill("Draft")
-            title.press("Control+s")
-            modal = page.locator("#modal")
-            expect(modal.get_by_role("heading", name="Sign in")).to_be_visible()
-            modal.get_by_role("button", name="Create an account").click()
-            modal.get_by_label("Username").fill("ShortcutWriter")
-            modal.get_by_label("Password (at least 8 characters)").fill("example-test-pass")
             with page.expect_response(lambda r: r.url.endswith("/api/projects") and r.request.method == "POST"):
-                modal.get_by_role("button", name="Create account and sign in").click()
+                title.press("Control+s")
             expect(page.locator("#save-state")).to_have_text("Saved")
             field = page.get_by_role("group", name="Exam title editor", exact=True)
             field.get_by_role("button", name="Styled", exact=True).click()

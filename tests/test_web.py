@@ -1,5 +1,6 @@
 import base64
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -18,7 +19,8 @@ class WebTests(unittest.TestCase):
         self.config = {"DATABASE": str(Path(directory.name) / "accounts.db"), "TESTING": True, "INVITE_CODE": ""}
         self.app = create_app(self.config)
         self.client = self.app.test_client()
-        self.sample = self.client.get("/api/start").json["sample"]
+        sample_path = Path(__file__).resolve().parents[1] / "gosa/web/starter.project.json"
+        self.sample = json.loads(sample_path.read_text(encoding="utf-8"))
         self.headers = {"X-Exam-Editor": "1"}
 
     def post(self, path, body, client=None):
@@ -38,8 +40,8 @@ class WebTests(unittest.TestCase):
         code = "Ab0XYz19"
         with patch.dict(os.environ, {"GOSA_INVITE_CODE": code}):
             gated = create_app({"DATABASE": self.config["DATABASE"]}).test_client()
-        public = gated.get("/api/start")
-        self.assertTrue(public.json["invite_required"])
+        public = gated.get("/?register")
+        self.assertIn(b'name="invite_code"', public.data)
         self.assertNotIn(code.encode(), public.data)
         self.assertNotIn(code.encode(), gated.get("/").data)
         for extra in ({}, {"invite_code": ""}, {"invite_code": code.swapcase()}, {"invite_code": 12345678},
@@ -51,8 +53,35 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.post("auth/register", {**credentials, "invite_code": code}, gated).status_code, 200)
         self.post("auth/logout", {}, gated)
         self.assertEqual(self.post("auth/login", credentials, gated).status_code, 200)
-        self.assertFalse(self.client.get("/api/start").json["invite_required"])
+        self.assertNotIn(b'name="invite_code"', self.client.get("/?register").data)
         self.register("OpenRegistration")
+
+    def test_editor_and_generation_require_an_active_session(self):
+        def assert_locked():
+            for path in ("/", "/assets/index.html"):
+                page = self.client.get(path)
+                self.assertIn(b'name="username"', page.data)
+                self.assertNotIn(b'id="editor"', page.data)
+                self.assertTrue(page.cache_control.no_store)
+            for path in ("start", "session", "projects", "style-templates"):
+                self.assertEqual(self.client.get("/api/" + path).status_code, 401)
+            with patch("gosa.web.app.run_project") as renderer:
+                for action in ("preview", "check", "download"):
+                    self.assertEqual(self.post("render/" + action, {"project": self.sample}).status_code, 401)
+                renderer.assert_not_called()
+
+        assert_locked()
+        self.register("Member")
+        self.assertIn(b'id="editor"', self.client.get("/").data)
+        self.assertEqual(self.client.get("/api/start").json["sample"], self.sample)
+        from gosa.web.store import LIFETIME
+        import time
+        with patch("gosa.web.store.time.time", return_value=time.time() + LIFETIME + 1):
+            assert_locked()
+        token = self.client.get_cookie("exam_session").value
+        self.post("auth/logout", {})
+        self.client.set_cookie("exam_session", token)
+        assert_locked()
 
     def test_invalid_invite_configuration_rejected_at_startup(self):
         from gosa.web.app import create_app
@@ -110,8 +139,8 @@ class WebTests(unittest.TestCase):
 
         with patch.dict(os.environ, {"GOSA_MAX_IMAGES_PER_PROJECT": "2"}):
             self.client = create_app(self.config).test_client()
-        self.assertEqual(self.client.get("/api/start").json["max_images_per_project"], 2)
         self.register("Illustrator")
+        self.assertEqual(self.client.get("/api/start").json["max_images_per_project"], 2)
         images = self.sample["figures"]
         images["second.svg"] = images["moon-phases.svg"]
         body = {"project": self.sample}
@@ -134,6 +163,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.put(path, json=update, headers=self.headers).json["revision"], 2)
 
     def test_download_preview_and_check_use_the_generator(self):
+        self.register("Writer")
         self.sample["settings"].update(mode="range", range="1,4")
         data = {"project": self.sample}
         result = self.post("render/check", data)
@@ -193,6 +223,7 @@ class WebTests(unittest.TestCase):
 
     def test_only_data_files_and_same_origin_writes(self):
         self.assertEqual(self.client.post("/api/auth/register", json={}).status_code, 403)
+        self.register("Writer")
         self.assertEqual(self.client.post("/api/render/check", data="x", headers=self.headers).status_code, 403)
         self.sample["figures"]["../metadata.json"] = ""
         self.assertEqual(self.post("render/check", {"project": self.sample}).status_code, 400)
@@ -232,6 +263,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/projects/" + project.json["id"]).json["project"]["style"], style)
 
     def test_untitled_drafts_and_preview_only_blank_fallback(self):
+        self.register("Writer")
         data = {"project": self.sample, "allow_blank": True}
         self.sample["questions"] = []
         for meta in ({}, {"title": None}, {"title": "   "}):

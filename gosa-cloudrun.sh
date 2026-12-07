@@ -3,13 +3,16 @@ set -euo pipefail
 
 usage() {
   cat <<'HELP'
-Usage: ./gosa-cloudrun.sh {setup|invite|deploy|status|url|check|logs|help}
+Usage: ./gosa-cloudrun.sh {setup|invite|deploy|status|url|domain-check|domain|domains|check|logs|help} [domain]
   setup   Enable APIs, provision storage and bind the build and runtime roles
   invite  Prompt for an 8-character code and store a new Secret Manager version
   deploy  Build this checkout and deploy the public HTTPS web editor
   status  Show the serving revision, traffic and URL
   url     Print the service URL
-  check   Check health and render the sample exam at the deployed URL
+  domain-check [domain]  Validate a .cloud.run mapping (default gosa-exam.cloud.run)
+  domain [domain]        Validate and create the mapping for the deployed service
+  domains                List mappings in the selected project and region
+  check   Verify health and login enforcement (set GOSA_CHECK_COOKIE_FILE to test a PDF)
   logs    Read the latest 50 service log entries
 
 Set PROJECT_ID explicitly. REGION defaults to asia-northeast3, SERVICE to gosa.
@@ -20,7 +23,7 @@ HELP
 
 case "${1:-help}" in
   help|-h|--help) usage; exit 0 ;;
-  setup|invite|deploy|status|url|check|logs) ;;
+  setup|invite|deploy|status|url|domain-check|domain|domains|check|logs) ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -108,15 +111,34 @@ case "$1" in
   invite) invite ;;
   deploy) deploy ;;
   url) url ;;
+  domain-check|domain)
+    [[ $# -le 2 ]] || die "Usage: $0 $1 [name.cloud.run]"
+    domain="${2-gosa-exam.cloud.run}"
+    if ! (export LC_ALL=C; [[ "$domain" =~ ^[a-z0-9][a-z0-9-]{4,61}[a-z0-9]\.cloud\.run$ ]]); then
+      die "Expected name.cloud.run with 6–63 lowercase ASCII letters, digits or hyphens. Start and end the name with a letter or digit."
+    fi
+    mapping=(beta run domain-mappings create --domain="$domain" --service="$SERVICE" --region="$REGION")
+    cloud "${mapping[@]}" --dry-run
+    if [[ "$1" == domain ]]; then cloud "${mapping[@]}"; fi
+    ;;
+  domains)
+    [[ $# -eq 1 ]] || die "Usage: $0 domains"
+    cloud beta run domain-mappings list --region="$REGION"
+    ;;
   status) cloud run services describe "$SERVICE" --region="$REGION" --format='yaml(status.url,status.latestReadyRevisionName,status.traffic)' ;;
   logs) cloud run services logs read "$SERVICE" --region="$REGION" --limit=50 ;;
   check)
     endpoint="$(url)"
     [[ "$endpoint" == https://* ]] || die "No HTTPS service URL found."
     curl -fsS --max-time 90 "$endpoint/health"
-    curl -fsS --max-time 90 "$endpoint/api/start" |
+    code="$(curl -sS --max-time 90 -o /dev/null -w '%{http_code}' "$endpoint/api/start")"
+    [[ "$code" == 401 ]] || die "Expected HTTP 401 for signed-out editor access, got $code."
+    printf '\nSign-in requirement verified.\n'
+    [[ -n "${GOSA_CHECK_COOKIE_FILE:-}" ]] || exit 0
+    [[ -r "$GOSA_CHECK_COOKIE_FILE" && -f "$GOSA_CHECK_COOKIE_FILE" ]] || die "Cannot read GOSA_CHECK_COOKIE_FILE."
+    curl -fsS --max-time 90 --cookie "$GOSA_CHECK_COOKIE_FILE" "$endpoint/api/start" |
       python3 -c 'import json,sys; json.dump({"project":json.load(sys.stdin)["sample"]},sys.stdout)' |
-      curl -fsS --max-time 90 -H 'Content-Type: application/json' -H 'X-Exam-Editor: 1' --data-binary @- "$endpoint/api/render/download" |
+      curl -fsS --max-time 90 --cookie "$GOSA_CHECK_COOKIE_FILE" -H 'Content-Type: application/json' -H 'X-Exam-Editor: 1' --data-binary @- "$endpoint/api/render/download" |
       python3 -c 'import sys; sys.exit(0 if sys.stdin.buffer.read().startswith(b"%PDF-") else "Expected an exam PDF")'
     printf '\nSample PDF rendered.\n'
     ;;

@@ -34,7 +34,19 @@ API 활성화, Firestore·버킷 생성, 서비스 계정 생성, IAM 역할 부
 ./gosa-cloudrun.sh check
 ```
 
-배포 시 보안 쿠키를 켜고 인스턴스당 CPU 1개와 메모리 2 GiB를 할당합니다. 인스턴스는 0~2개로 조절되며 각각 요청 하나씩 처리합니다. 시작 시 `/health`에서 Firestore와 버킷 접근을 검사합니다. 확인 명령은 공개 주소에서 예제 PDF도 생성합니다. 배포 후 계정으로 로그인해 이미지가 포함된 프로젝트를 저장하고 다시 열어 시험지를 내려받으면 실제 계정 작업도 확인할 수 있습니다.
+배포 시 보안 쿠키를 켜고 인스턴스당 CPU 1개와 메모리 2 GiB를 할당합니다. 인스턴스는 0~2개로 조절되며 각각 요청 하나씩 처리합니다. 시작 시 `/health`에서 Firestore와 버킷 접근을 검사합니다. 확인 명령은 로그인하지 않고 편집기 API를 호출했을 때 HTTP 401을 반환하는지 검사합니다. 예제 PDF 생성까지 검사하려면 서비스 주소의 유효한 GOSA 세션이 담긴 curl 쿠키 파일 경로를 `GOSA_CHECK_COOKIE_FILE`에 지정하세요. 배포 후 계정으로 로그인해 이미지가 포함된 프로젝트를 저장하고 다시 열어 시험지를 내려받으면 실제 계정 작업도 확인할 수 있습니다.
+
+## .cloud.run 주소 연결
+
+배포할 때와 같은 `PROJECT_ID`, `REGION`, `SERVICE` 값을 사용하세요. 기본 주소는 `gosa-exam.cloud.run`입니다. 다른 주소를 쓰려면 처음 두 명령에 원하는 전체 호스트 이름을 전달하세요. `.cloud.run` 앞에는 영문 소문자, 숫자, 하이픈을 조합해 6~63자를 쓰고, 처음과 끝에는 영문 소문자나 숫자를 사용합니다. [Cloud Run 맞춤 URL](https://docs.cloud.google.com/run/docs/custom-urls)
+
+```bash
+./gosa-cloudrun.sh domain-check gosa-exam.cloud.run
+./gosa-cloudrun.sh domain gosa-exam.cloud.run
+./gosa-cloudrun.sh domains
+```
+
+`domain-check`는 연결 가능한지 사전 검사합니다. `domain`은 같은 검사를 다시 실행하고 성공하면 주소를 연결합니다. `domains`는 선택한 프로젝트와 리전의 도메인 연결 목록을 보여줍니다. [gcloud 도메인 연결 명령](https://docs.cloud.google.com/sdk/gcloud/reference/beta/run/domain-mappings/create)
 
 ## 업데이트와 기존 데이터
 

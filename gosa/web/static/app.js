@@ -1,3 +1,4 @@
+import { api as request, sessionChanges } from "./api.js";
 import { t, setLanguage } from "./i18n.js";
 import { el, btn, field, fields, heading, panel, icons, icon, saveFile } from "./ui.js";
 import { tabs, drawForm, outputFields, docNames } from "./forms.js";
@@ -7,13 +8,12 @@ let project,
   defaults,
   sample,
   maxImagesPerProject,
-  inviteRequired,
   tab = "metadata",
   raw = false,
   rawChanged = false,
   index = 0;
-let account = null,
-  languagePreference = null,
+const account = $("account").textContent.trim();
+let languagePreference = null,
   projectId = null,
   revision = null,
   dirty = false,
@@ -68,39 +68,22 @@ function action(fn) {
     }
   };
 }
-async function api(path, method = "GET", data, signal) {
-  const options = {
-    method,
-    credentials: "same-origin",
-    signal,
-  };
-  if (method !== "GET") {
-    options.headers = {
-      "Content-Type": "application/json",
-      "X-Exam-Editor": "1",
-    };
-    options.body = JSON.stringify(data ?? {});
-  }
-  const response = await fetch("/api/" + path, options);
-  if (!response.ok) {
-    let info = {};
-    try {
-      info = await response.json();
-    } catch {}
-    const error = Error(
-      info.error ||
-        t("Request failed ({status}).", { status: response.status }),
-    );
-    error.status = response.status;
-    if (
-      response.status === 401 &&
-      (path.startsWith("projects") || path.startsWith("style-templates"))
-    ) {
-      applySession(await (await api("session")).json());
-    }
+let leaving = false;
+function leaveEditor() {
+  if (leaving) return;
+  leaving = true;
+  dirty = false;
+  document.documentElement.hidden = true;
+  rememberProject(null);
+  location.reload();
+}
+async function api(...args) {
+  try {
+    return await request(...args);
+  } catch (error) {
+    if (error.status === 401) leaveEditor();
     throw error;
   }
-  return response;
 }
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -148,7 +131,6 @@ function updateHeader() {
     : projectId
       ? t("Saved")
       : t("New project");
-  $("account").querySelector("span").textContent = account || t("Sign in");
   const q = document.querySelector('[data-count="questions"]'),
     f = document.querySelector('[data-count="figures"]');
   if (q) q.textContent = project.questions.length;
@@ -313,8 +295,7 @@ function savedSelectionsPanel() {
     project.selection_presets = next;
     markDirty();
     draw();
-    if (account) await save();
-    else note(t("Save or export the project to keep this list."));
+    await save();
   }
   const form = el("form", { class: "preset-form" }, name,
     el("button", { type: "submit", class: "btn" }, icon("save"), t("Save current settings")));
@@ -480,110 +461,24 @@ function switchMode(value) {
   raw = value;
   draw();
 }
-function authDialog(after, register = false) {
-  if (account) {
-    showDialog(
-      t("Account"),
-      el("p", {}, account),
-      btn(
-        t("Sign out"),
-        action(async () => {
-          if (!mayLeave()) return;
-          const session = await (await api("auth/logout", "POST", {})).json();
-          modal.close();
-          applySession(session);
-          replaceProject(structuredClone(sample));
-          note(t("Signed out."));
-        }),
-        "user",
-      ),
-    );
-    return;
-  }
-  const name = el("input", {
-    autocomplete: "username",
-    required: true,
-    maxLength: 60,
-  });
-  const pass = el("input", {
-    type: "password",
-    required: true,
-    autocomplete: register ? "new-password" : "current-password",
-  });
-  const invite = register && inviteRequired
-    ? el("input", {
-        required: true,
-        pattern: "[A-Za-z0-9]{8}",
-        maxLength: 8,
-        autocapitalize: "none",
-        autocomplete: "off",
-        spellcheck: false,
-        placeholder: t("8 letters or digits"),
-      })
-    : null;
-  const form = el(
-    "form",
-    { class: "stack" },
-    el("label", { class: "field" }, el("span", {}, t("Username")), name),
-    el(
-      "label",
-      { class: "field" },
-      el(
-        "span",
-        {},
-        register ? t("Password (at least 8 characters)") : t("Password"),
-      ),
-      pass,
-    ),
-    invite && el("label", { class: "field" }, el("span", {}, t("Invitation code")), invite),
-    el(
-      "button",
-      { type: "submit", class: "primary" },
-      register ? t("Create account and sign in") : t("Sign in"),
-    ),
-  );
-  form.addEventListener(
-    "submit",
-    action(async (e) => {
-      e.preventDefault();
-      const send = form.querySelector("button");
-      send.disabled = true;
-      try {
-        const result = await (
-          await api("auth/" + (register ? "register" : "login"), "POST", {
-            username: name.value,
-            password: pass.value,
-            invite_code: invite?.value,
-          })
-        ).json();
-        modal.close();
-        applySession(result);
-        if (after) await after();
-        else note(t("Signed in."));
-      } finally {
-        send.disabled = false;
-      }
-    }),
-  );
+function accountDialog() {
   showDialog(
-    register ? t("Create account") : t("Sign in"),
-    form,
-    btn(register ? t("Back to sign in") : t("Create an account"), () =>
-      authDialog(after, !register),
-    ),
+    t("Account"),
+    el("p", {}, account),
+    btn(t("Sign out"), action(async () => {
+      if (!mayLeave()) return;
+      await api("auth/logout", "POST", {});
+      sessionChanges?.postMessage("changed");
+      leaveEditor();
+    }), "user"),
   );
-  name.focus();
 }
 async function save() {
   if (!commitRaw()) return;
   if (pendingSave) {
     const workspace = workspaceVersion;
     await pendingSave;
-    if (workspace === workspaceVersion && dirty && account) return save();
-    return;
-  }
-  if (!account) {
-    authDialog(save);
+    if (workspace === workspaceVersion && dirty) return save();
     return;
   }
   $("save").disabled = true;
@@ -596,32 +491,23 @@ async function save() {
 async function persistProject() {
   const version = editVersion,
     workspace = workspaceVersion;
-  try {
-    const result = await (
-      await api(
-        projectId ? "projects/" + projectId : "projects",
-        projectId ? "PUT" : "POST",
-        { project, revision },
-      )
-    ).json();
-    if (workspaceVersion === workspace) {
-      projectId = result.id;
-      rememberProject(projectId);
-      revision = result.revision;
-      dirty = editVersion !== version;
-      updateHeader();
-    }
-    note(t("Saved to My projects."));
-  } catch (error) {
-    if (error.status === 401) authDialog(save);
-    else throw error;
+  const result = await (
+    await api(
+      projectId ? "projects/" + projectId : "projects",
+      projectId ? "PUT" : "POST",
+      { project, revision },
+    )
+  ).json();
+  if (workspaceVersion === workspace) {
+    projectId = result.id;
+    rememberProject(projectId);
+    revision = result.revision;
+    dirty = editVersion !== version;
+    updateHeader();
   }
+  note(t("Saved to My projects."));
 }
 async function projects() {
-  if (!account) {
-    authDialog(projects);
-    return;
-  }
   const data = await (await api("projects")).json();
   const rows = data.projects.map((item) =>
     el(
@@ -699,22 +585,9 @@ function newDialog() {
 }
 async function styleTemplates() {
   if (!commitRaw()) return;
-  if (!account) {
-    authDialog(styleTemplates);
-    return;
-  }
   const loading = el("p", { class: "muted" }, t("Loading…"));
   showDialog(t("My style templates"), loading);
-  let templates;
-  try {
-    ({ templates } = await (await api("style-templates")).json());
-  } catch (error) {
-    if (error.status === 401 && modal.open && loading.isConnected) {
-      authDialog(styleTemplates);
-      return;
-    }
-    throw error;
-  }
+  const { templates } = await (await api("style-templates")).json();
   if (!modal.open || !loading.isConnected) return;
   const content = [];
   if (templates.length) {
@@ -1054,30 +927,32 @@ function applyLanguage({ language, preference }) {
   updateZoomControls();
   schedulePreview(0);
 }
-function applySession(session) {
-  account = session.user;
-  applyLanguage(session);
-  if (project) updateHeader();
-}
 async function init() {
   const language = $("ui-language");
   icons();
-  const [start, session] = await Promise.all([
-    api("start").then((r) => r.json()),
-    api("session").then((r) => r.json()),
-  ]);
+  sessionChanges?.addEventListener("message", leaveEditor);
+  const verifySession = action(async () => {
+    const session = await (await api("session")).json();
+    if (session.user !== account) leaveEditor();
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) verifySession();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) verifySession();
+  });
+  const start = await (await api("start")).json();
   sample = start.sample;
   defaults = start.defaults;
   maxImagesPerProject = start.max_images_per_project;
-  inviteRequired = start.invite_required;
-  applySession(session);
+  languagePreference = language.value === "auto" ? null : language.value;
   const linkedId = /^#project\/([0-9a-f]{24})$/.exec(location.hash)?.[1];
   let saved;
-  if (account && linkedId) {
+  if (linkedId) {
     try {
       saved = await (await api("projects/" + linkedId)).json();
     } catch (error) {
-      if (![404, 401].includes(error.status)) throw error;
+      if (error.status !== 404) throw error;
     }
   }
   if (saved) replaceProject(saved.project, saved.id, saved.revision);
@@ -1102,7 +977,7 @@ async function init() {
     new: newDialog,
     projects,
     "style-templates": styleTemplates,
-    account: () => authDialog(),
+    account: accountDialog,
     "project-title": projects,
     save,
     generate,

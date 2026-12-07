@@ -4,7 +4,7 @@
 
 ## Interface and print language
 
-The editor first uses the language saved to your account. With **Browser language** selected, it uses the first supported language in your browser’s preference list (English or Korean). If neither appears, it opens in Korean. Change the selector beside **My projects** at any time. A signed-in choice follows your account across devices. A signed-out choice is remembered separately in that browser.
+Sign in or create an account to open the web editor. The editor first uses the language saved to your account. With **Browser language** selected, it uses the first supported language in your browser’s preference list (English or Korean). If neither appears, it opens in Korean. Change the selector beside **My projects** at any time. A signed-in choice follows your account across devices. A signed-out choice is remembered separately in that browser.
 
 Set **Exam details → Print language** to change labels on the printed paper. Switching the interface preserves your exam text and ongoing edits.
 
@@ -23,7 +23,7 @@ Set **Written workspace (mm)** under **Style → Margins and spacing** to reserv
 
 In **Selection**, choose a range, a random draw or a quota under **Question selection**. **Check selection** shows the resulting question count and score. Under **Exam forms**, choose how many forms to generate and whether to shuffle questions. Choices keep their original numbers on every form. The web editor uses seed 17 when the seed field is empty.
 
-At the bottom of **Selection**, enter a **Selection name** under **Saved selections** and choose **Save current settings**. Each entry stores this project's selection and output settings together with its quota blueprint or selected manifest. Choose **Apply** to restore a copy. To update an entry, save again with the same name and confirm. Saving or deleting an entry while signed in saves the current project to your account. As a guest, export the full project to keep the list.
+At the bottom of **Selection**, enter a **Selection name** under **Saved selections** and choose **Save current settings**. Each entry stores this project's selection and output settings together with its quota blueprint or selected manifest. Choose **Apply** to restore a copy. To update an entry, save again with the same name and confirm. Saving or deleting an entry also saves the current project to your account. Exporting the full project includes the list.
 
 **Preview** shows the printed pages, starting with form A for a batch. Use **−** and **+** to zoom from 50% to 250%, or click the percentage to fit the page. **Generate exam → Generate and download** produces a PDF, a ZIP of PNG pages or a ZIP of the selected documents. To reprint a form, open the original bank, select **Replay a manifest** under **Question selection**, then choose that form’s manifest from the ZIP.
 
@@ -48,6 +48,6 @@ A full project contains the metadata, questions, stylesheet, blueprint, output s
 
 If the registration form shows **Invitation code**, enter the eight-character code from the administrator, including its original capitalization. Returning users sign in with their username and password.
 
-Choose **Save** or press Ctrl+S (Command+S on macOS) while editing. If prompted, sign in or create an account to finish saving the current project. Open a saved draft from **My projects**. If two tabs save the same revision, export your current draft before reopening the project.
+Choose **Save** or press Ctrl+S (Command+S on macOS) while editing. Open a saved draft from **My projects**. If two tabs save the same revision, export your current draft before reopening the project.
 
 To reuse a stylesheet, open **Style → My style templates**, enter a name and choose **Save current style**. In another project, select the template and choose **Apply**. Each project gets a copy. Updating or deleting a template affects the account’s template list. [Account storage](deployment.md)

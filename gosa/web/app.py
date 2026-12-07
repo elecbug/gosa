@@ -55,6 +55,8 @@ def create_app(config=None):
             return
         account = store.user(False)
         g.ui = language_settings(account["language"] if account else request.cookies.get(GUEST_LANGUAGE_COOKIE))
+        if request.endpoint not in (None, "index", "account.auth", "account.save_language"):
+            store.user()
         if request.method in ("POST", "PUT", "DELETE"):
             if request.headers.get("X-Exam-Editor") != "1" or not request.is_json:
                 abort(403, t("Send this request from the editor."))
@@ -89,12 +91,15 @@ def create_app(config=None):
     @app.get("/assets/index.html")
     def index():
         g.style_nonce = secrets.token_urlsafe(24)
-        response = app.make_response(render_template("index.html", style_nonce=g.style_nonce, t=t,
-                                                     korean=KOREAN, version=__version__, **g.ui))
+        account = store.user(False)
+        response = app.make_response(render_template(
+            "index.html" if account else "auth.html", account=account, register="register" in request.args,
+            invite_required=bool(app.config["INVITE_CODE"]), style_nonce=g.style_nonce, t=t,
+            korean=KOREAN, version=__version__, **g.ui))
         response.vary.add("Cookie")
         response.vary.add("Accept-Language")
         response.cache_control.private = True
-        response.cache_control.no_cache = True
+        response.cache_control.no_store = True
         return response
 
     @app.get("/health")

@@ -12,7 +12,7 @@ For an existing installation, follow the [storage upgrade instructions](docs/dep
 docker compose up --build -d
 ```
 
-The editor uses your account’s saved language, then your browser’s preferred language. Switch between English and Korean in the sidebar. [Open the editor](http://localhost:8800)
+Sign in or create an account to use the web editor. The editor uses your account’s saved language, then your browser’s preferred language. Switch between English and Korean in the sidebar. [Open the editor](http://localhost:8800)
 
 For the command line, use Python 3.10 or later.
 

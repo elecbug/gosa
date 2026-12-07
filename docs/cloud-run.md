@@ -34,7 +34,19 @@ For open registration, use `export GOSA_INVITE_SECRET=''`. Set `GOSA_MAX_IMAGES_
 ./gosa-cloudrun.sh check
 ```
 
-The deployment enables secure cookies, allocates 1 CPU and 2 GiB per instance, and processes one request at a time per instance, with zero to two instances. The startup probe checks Firestore and bucket access through `/health`. The check command also generates a sample PDF through the public endpoint. Sign in and save a project with an image, reopen it, and download the paper to verify the account workflow on your deployment.
+The deployment enables secure cookies, allocates 1 CPU and 2 GiB per instance, and processes one request at a time per instance, with zero to two instances. The startup probe checks Firestore and bucket access through `/health`. The check command verifies that signed-out requests to the editor API return HTTP 401. To also render a sample PDF, set `GOSA_CHECK_COOKIE_FILE` to the path of a curl cookie file containing a valid GOSA session for the service URL. Sign in and save a project with an image, reopen it, and download the paper to verify the account workflow on your deployment.
+
+## Connect a .cloud.run URL
+
+After deployment, use the same `PROJECT_ID`, `REGION` and `SERVICE`. The default address is `gosa-exam.cloud.run`. To choose another, pass its full hostname to either of the first two commands. Use 6–63 lowercase letters, digits or hyphens before `.cloud.run`, with a letter or digit at each end. [Cloud Run custom URLs](https://docs.cloud.google.com/run/docs/custom-urls)
+
+```bash
+./gosa-cloudrun.sh domain-check gosa-exam.cloud.run
+./gosa-cloudrun.sh domain gosa-exam.cloud.run
+./gosa-cloudrun.sh domains
+```
+
+`domain-check` runs a dry run. `domain` repeats the check and creates the mapping if it succeeds. `domains` lists the mappings in the selected project and region. [gcloud domain mapping reference](https://docs.cloud.google.com/sdk/gcloud/reference/beta/run/domain-mappings/create)
 
 ## Updates and existing data
 

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% set script = "auth.js" %}
+{% block body_attributes %} class="auth-page"{% endblock %}
+{% block body %}
+    <main class="auth-card">
+      <header>{{ brand() }}{{ language_select() }}</header>
+      <h1>{{ label("Create account" if register else "Sign in") }}</h1>
+      <form class="stack" method="post" action="/api/auth/{{ 'register' if register else 'login' }}">
+        <label class="field">{{ label("Username") }}
+          <input name="username" autocomplete="username" maxlength="60" required />
+        </label>
+        <label class="field">{{ label("Password (at least 8 characters)" if register else "Password") }}
+          <input name="password" type="password" maxlength="256" autocomplete="{{ 'new-password' if register else 'current-password' }}" {% if register %}minlength="8"{% endif %} required />
+        </label>
+        {% if register and invite_required %}
+        <label class="field">{{ label("Invitation code") }}
+          <input name="invite_code" pattern="[A-Za-z0-9]{8}" maxlength="8" autocapitalize="none" autocomplete="off" spellcheck="false" required />
+        </label>
+        {% endif %}
+        <p class="error" id="auth-error" role="alert" hidden></p>
+        <button class="primary" type="submit">{{ label("Create account and sign in" if register else "Sign in") }}</button>
+      </form>
+      <a id="auth-switch" href="{{ request.path if register else '?register' }}">{{ label("Back to sign in" if register else "Create an account") }}</a>
+    </main>
+{% endblock %}
