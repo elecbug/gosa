@@ -15,7 +15,7 @@ from .style import read_style
 from .variants import bank_fingerprint, load_manifest, make_form
 
 __all__ = ["ExamError", "check_exam", "generate_exam"]
-__version__ = "1.0.6"
+__version__ = "1.0.7"
 
 
 def _figure_root(directory, questions, destination):

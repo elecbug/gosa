@@ -27,6 +27,8 @@ In **Selection**, choose a range, a random draw or a quota under **Question sele
 
 For **By quota**, open **Unit** or **Difficulty** in each quota and check the values to include. The number beside each value counts questions in the current project. A question may match any checked value within one field and must satisfy both fields when both are set. Leave a field unchecked to include all values and questions missing that field.
 
+Leave **Question count** blank or enter `0` to include every matching question. For example, select a unit and leave the count blank to print the whole unit. When quotas overlap, each question appears once. A positive count still draws exactly that many questions for the quota.
+
 At the bottom of **Selection**, enter a **Selection name** under **Saved selections** and choose **Save current settings**. Each entry stores this project's selection and output settings together with its quota blueprint or selected manifest. Choose **Apply** to restore a copy. To update an entry, save again with the same name and confirm. Saving or deleting an entry also saves the current project to your account. Exporting the full project includes the list.
 
 **Preview** shows the printed pages, starting with form A for a batch. Use **−** and **+** to zoom from 50% to 250%, or click the percentage to fit the page. **Generate exam → Generate and download** produces a PDF, a ZIP of PNG pages or a ZIP of the selected documents. To reprint a form, open the original bank, select **Replay a manifest** under **Question selection**, then choose that form’s manifest from the ZIP.

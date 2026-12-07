@@ -1291,7 +1291,7 @@ function selectionForm(c) {
             fields(
               valueField(c, rule, "count", t("Question count"), {
                 ...numeric,
-                min: 1,
+                placeholder: t("0 = all matches"),
               }),
               field(
                 t("Type"),

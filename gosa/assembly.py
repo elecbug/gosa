@@ -3,28 +3,35 @@
 from collections import defaultdict, deque
 import random
 
-from .bank import ExamError, read_json_object, select_questions
+from .bank import ExamError, _integer, read_json_object, select_questions
 
 
-def _score_draw(bank, pools, quotas, target, rng):
+def _score_draw(bank, pools, quotas, target, rng, mandatory):
     """Track reachable quota counts and scores, using each candidate at most once."""
     counts = tuple(rule["selected"] for rule in quotas)
-    start = ((0,) * len(counts), 0)
+    impossible = f"no selection satisfies the quotas and target of {target} points"
+    mandatory_points = [bank[i]["points"] for i in mandatory]
+    if None in mandatory_points:
+        raise ExamError(impossible)
+    base_points = sum(mandatory_points)
+    start = ((0,) * len(counts), base_points)
     goal = (counts, target)
     parents = {start: None}
     eligible = defaultdict(list)
     for rule, pool in enumerate(pools):
         for index in pool:
             eligible[index].append(rule)
-    candidates = [i for i in eligible if bank[i]["points"] is not None and bank[i]["points"] <= target]
-    scores = sorted(bank[i]["points"] for i in candidates)
+    # Questions guaranteed by an all-matches rule contribute no additional points.
+    cost = {i: 0 if i in mandatory else bank[i]["points"] for i in eligible}
+    candidates = [i for i in eligible if cost[i] is not None and cost[i] <= target - base_points]
+    scores = sorted(cost[i] for i in candidates)
     required = sum(counts)
-    impossible = f"no selection satisfies the quotas and target of {target} points"
-    if len(scores) < required or not sum(scores[:required]) <= target <= sum(scores[-required:]):
+    if (not required or len(scores) < required
+            or not sum(scores[:required]) <= target - base_points <= sum(scores[-required:])):
         raise ExamError(impossible)
     rng.shuffle(candidates)
     for index in candidates:
-        points = bank[index]["points"]
+        points = cost[index]
         for state in tuple(parents):
             used, score = state
             if score + points > target:
@@ -41,8 +48,8 @@ def _score_draw(bank, pools, quotas, target, rng):
             groups = [[] for _ in counts]
             while goal != start:
                 goal, rule, index = parents[goal]
-                groups[rule].append(bank[index])
-            return [q for group in groups for q in group]
+                groups[rule].append(index)
+            return groups
     raise ExamError(impossible)
 
 
@@ -50,13 +57,16 @@ def _draw_quotas(bank, quotas, rng, target=None):
     if not isinstance(quotas, list) or not quotas:
         raise ExamError("quotas must be a nonempty array")
     pools, slot_rules, counts = [], [], []
+    all_matches = {}
     for i, rule in enumerate(quotas, 1):
         if not isinstance(rule, dict) or rule.keys() - {"count", "match"}:
-            raise ExamError(f"quota {i}: expected count and optional match")
+            raise ExamError(f"quota {i}: expected optional count and match fields")
         count = rule.get("count")
+        if count is None or (isinstance(count, str) and not count.strip()):
+            count = 0
         match = rule.get("match", {})
-        if type(count) is not int or count < 1:
-            raise ExamError(f"quota {i}: count must be a positive integer")
+        if type(count) is not int or count < 0:
+            raise ExamError(f"quota {i}: count must be a nonnegative integer or blank")
         if not isinstance(match, dict) or match.keys() - {"unit", "difficulty", "type", "points"}:
             raise ExamError(f"quota {i}: match accepts unit, difficulty, type and points")
         filters = {}
@@ -78,11 +88,33 @@ def _draw_quotas(bank, quotas, rng, target=None):
             raise ExamError(f"quota {i}: requested {count}, only {len(candidates)} match {match}")
         if len(slot_rules) + count > len(bank):
             raise ExamError(f"quota {i}: the bank has too few distinct questions to fill all slots")
-        rng.shuffle(candidates)
-        pools.append(candidates)
+        if count:
+            rng.shuffle(candidates)
+            pools.append(candidates)
+        else:
+            all_matches[i - 1] = candidates
+            pools.append([])
         slot_rules.extend([i - 1] * count)
         counts.append({"match": match, "available": len(candidates), "selected": count})
 
+    groups = _allocate_slots(pools, slot_rules)
+    if target is not None:
+        mandatory = {index for pool in all_matches.values() for index in pool}
+        chosen = mandatory.union(index for group in groups for index in group)
+        scores = [bank[index]["points"] for index in chosen]
+        if None in scores or sum(scores) != target:
+            groups = _score_draw(bank, pools, counts, target, rng, mandatory)
+
+    # Fixed quotas own their draws. Assign remaining matches once, in blueprint order.
+    used = {index for group in groups for index in group}
+    for rule, pool in all_matches.items():
+        groups[rule] = [index for index in pool if index not in used]
+        used.update(groups[rule])
+        counts[rule]["selected"] = len(groups[rule])
+    return [bank[index] for group in groups for index in group], counts
+
+
+def _allocate_slots(pools, slot_rules):
     # A broad quota may initially take the only candidate for a narrower quota.
     # Reassign previous slots along an alternating path until a free question is found.
     allocation = {}
@@ -122,11 +154,10 @@ def _draw_quotas(bank, quotas, rng, target=None):
             break
         else:
             raise ExamError(f"quota {slot_rules[start] + 1}: overlapping quotas need more distinct questions")
-    selected = [bank[allocation[i]] for i in range(len(slot_rules))]
-    if target is not None and (any(q["points"] is None for q in selected)
-                               or sum(q["points"] for q in selected) != target):
-        selected = _score_draw(bank, pools, counts, target, rng)
-    return selected, counts
+    groups = [[] for _ in pools]
+    for slot, rule in enumerate(slot_rules):
+        groups[rule].append(allocation[slot])
+    return groups
 
 
 def assemble(bank, passages, *, question_range=None, random_count=None, seed=None,
@@ -158,6 +189,7 @@ def assemble(bank, passages, *, question_range=None, random_count=None, seed=Non
             total_points = plan["total_points"]
         selected, quotas = _draw_quotas(bank, plan.get("quotas"), random.Random(seed), total_points)
     elif random_count is not None and question_range is None and total_points is not None:
+        _integer(random_count, "random count", 1)
         selected, _ = _draw_quotas(bank, [{"count": random_count}], random.Random(seed), total_points)
     else:
         selected = select_questions(bank, question_range=question_range, random_count=random_count, seed=seed)

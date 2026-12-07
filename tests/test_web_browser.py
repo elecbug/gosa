@@ -417,10 +417,13 @@ class BrowserTests(unittest.TestCase):
             match = json.loads(raw.input_value())["blueprint"]["quotas"][0]["match"]
             self.assertEqual(match, {"unit": ["Light", "Sound"], "difficulty": "Hard"})
             page.locator("#form-mode").click()
-            page.get_by_role("button", name="Check selection").click()
-            expect(page.locator("#modal li")).to_have_count(2)
-            self.assertEqual({s.split(" · ")[0] for s in page.locator("#modal li").all_text_contents()}, {"B", "C"})
-            page.locator("#close-modal").click()
+            count = page.get_by_label("Question count", exact=True)
+            for value in ("0", ""):
+                count.fill(value)
+                page.get_by_role("button", name="Check selection").click()
+                expect(page.locator("#modal li")).to_have_count(2)
+                self.assertEqual({s.split(" · ")[0] for s in page.locator("#modal li").all_text_contents()}, {"B", "C"})
+                page.locator("#close-modal").click()
 
             page.get_by_label("Unit · 2 selected", exact=True).click()
             for option in units.get_by_role("checkbox").all():
@@ -452,7 +455,7 @@ class BrowserTests(unittest.TestCase):
             raw = page.locator("#raw-text")
             original = {"settings": {"mode": "blueprint", "seed": 31, "forms": 2, "shuffle_choices": False,
                                      "document": "answer-sheet", "format": "png", "dpi": 90},
-                        "blueprint": {"quotas": [{"count": 1, "match": {}}]}}
+                        "blueprint": {"quotas": [{"match": {}}]}}
             raw.fill(json.dumps(original))
             name = page.get_by_label("Selection name", exact=True)
             save = page.get_by_role("button", name="Save current settings")
@@ -469,7 +472,7 @@ class BrowserTests(unittest.TestCase):
             with page.expect_response(lambda r: "/api/projects/" in r.url and r.request.method == "PUT" and r.ok):
                 save.click()
             row.get_by_role("button", name="Apply").click()
-            expect(page.get_by_label("Question count", exact=True)).to_have_value("1")
+            expect(page.get_by_label("Question count", exact=True)).to_have_value("")
             page.locator("#raw-mode").click()
             self.assertEqual(json.loads(raw.input_value()), original)
             raw.fill("{")

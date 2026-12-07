@@ -75,6 +75,46 @@ class AssessmentTests(unittest.TestCase):
                 with self.assertRaisesRegex(ExamError, key):
                     check_exam(self.meta, self.bank, blueprint_path=self.plan)
 
+    def test_zero_or_blank_quota_includes_all_matches(self):
+        for data in ({"count": 0}, {}, {"count": None}, {"count": ""}):
+            with self.subTest(data=data):
+                self.plan.write_text(json.dumps({"quotas": [{**data, "match": {"type": "choice"}}]}))
+                report = check_exam(self.meta, self.bank, blueprint_path=self.plan)
+                self.assertEqual([q["id"] for q in report["questions"]], ["A", "C"])
+                self.assertEqual(report["quotas"][0]["selected"], 2)
+        self.plan.write_text(json.dumps({"quotas": [{"match": {"unit": "missing"}}]}))
+        report = check_exam(self.meta, self.bank, blueprint_path=self.plan, total_points=0)
+        self.assertEqual(report["count"], 0)
+        self.assertEqual(report["quotas"][0]["selected"], 0)
+        pdf, = self.render("empty.pdf", blueprint_path=self.plan)
+        self.assertTrue(pdf.read_bytes().startswith(b"%PDF"))
+        for invalid in (False, -1, 1.5, "two"):
+            self.plan.write_text(json.dumps({"quotas": [{"count": invalid}]}))
+            with self.subTest(count=invalid), self.assertRaisesRegex(ExamError, "quota 1: count"):
+                check_exam(self.meta, self.bank, blueprint_path=self.plan)
+        with self.assertRaisesRegex(ExamError, "random count"):
+            check_exam(self.meta, self.bank, random_count=0, total_points=10)
+
+    def test_all_matches_overlap_fixed_quotas_and_count_points_once(self):
+        rules = [{"match": {"type": "choice"}}, {"match": {"unit": "lab"}, "count": 0}, {"count": 1}]
+        for quotas in (rules, list(reversed(rules))):
+            self.plan.write_text(json.dumps({"quotas": quotas}))
+            for seed in range(4):
+                for target, count in ((4, 2), (7, 3)):
+                    report = check_exam(self.meta, self.bank, blueprint_path=self.plan, seed=seed, total_points=target)
+                    positions = {q["position"] for q in report["questions"]}
+                    self.assertTrue({1, 3}.issubset(positions))
+                    self.assertEqual(len(positions), count)
+                    self.assertEqual(report["count"], count)
+                    self.assertEqual(sum(rule["selected"] for rule in report["quotas"]), count)
+                    self.assertEqual(report["points"], target)
+            with self.assertRaisesRegex(ExamError, "no selection"):
+                check_exam(self.meta, self.bank, blueprint_path=self.plan, total_points=2)
+        del self.records[0]["points"]
+        self.write_bank()
+        with self.assertRaisesRegex(ExamError, "no selection"):
+            check_exam(self.meta, self.bank, blueprint_path=self.plan, total_points=7)
+
     def test_invalid_plans_and_bank_data_fail_before_publication(self):
         self.plan.write_text('{"quotas":[{"count":2,"match":{"type":"choice"}},{"count":1,"match":{"unit":"lab"}}]}')
         with self.assertRaisesRegex(ExamError, "distinct"):
