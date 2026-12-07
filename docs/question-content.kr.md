@@ -61,7 +61,7 @@
 `--figures`로 폴더를 지정하고 문항의 `figures` 배열에 인쇄할 순서대로 파일명을 씁니다. 선택한 문항의 파일만 필요합니다. PDF와 PNG 모두 JPEG·PNG 사진, SVG 그림 등을 지원합니다.
 
 ```sh
-exam-genor examples/science.meta.json examples/illustrated.questions.jsonl --figures examples/figures --style examples/science.style.json -o build/illustrated.pdf
+gosa examples/science.meta.json examples/illustrated.questions.jsonl --figures examples/figures --style examples/science.style.json -o build/illustrated.pdf
 ```
 
 ```jsonl
@@ -72,10 +72,10 @@ exam-genor examples/science.meta.json examples/illustrated.questions.jsonl --fig
 
 ## 선지 객체
 
-선지는 문자열 또는 `id`, `text`, `blocks`, `fixed`를 가진 객체입니다. 텍스트나 블록 중 하나 이상을 입력합니다. ID는 문항 내에서 고유해야 하며 생략하면 원래 위치가 문자열 ID가 됩니다. 정답은 정수 번호나 문자열 ID이며 복수 정답은 배열로 지정합니다. `fixed: true`인 선지는 모든 유형에서 원래 번호를 유지합니다.
+선지는 문자열 또는 `id`, `text`, `blocks`를 가진 객체입니다. 텍스트나 블록 중 하나 이상을 입력합니다. ID는 문항 내에서 고유해야 하며 생략하면 원래 위치가 문자열 ID가 됩니다. 정답은 정수 번호나 문자열 ID이며 복수 정답은 배열로 지정합니다. 새로 생성한 모든 유형은 선지를 입력 순서대로 인쇄합니다. `fixed`를 지정한 기존 문제은행도 사용할 수 있습니다.
 
 ```jsonl
-{"prompt":"Identify the diagram.","choice_layout":"two-column","choices":[{"id":"moon","blocks":[{"type":"image","file":"moon-phases.svg","width_percent":90}]},{"id":"other","text":"None of these","fixed":true}],"answer":"moon"}
+{"prompt":"Identify the diagram.","choice_layout":"two-column","choices":[{"id":"moon","blocks":[{"type":"image","file":"moon-phases.svg","width_percent":90}]},{"id":"other","text":"None of these"}],"answer":"moon"}
 ```
 
 선지 이미지의 상대 너비는 해당 선지 칸 안에서 사용할 수 있는 너비를 기준으로 합니다.

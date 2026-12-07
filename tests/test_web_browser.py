@@ -10,17 +10,17 @@ from pathlib import Path
 
 
 @contextmanager
-def workspace_page(locale="ko-KR"):
+def workspace_page(locale="ko-KR", **config):
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import make_server
-    from exam_genor.web.app import create_app
+    from gosa.web.app import create_app
 
     with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
-        app = create_app({"DATABASE": str(Path(temp) / "workspace.db")})
+        app = create_app({"DATABASE": str(Path(temp) / "workspace.db"), "INVITE_CODE": "", **config})
         server = make_server("127.0.0.1", 0, app, threaded=True)
         serving = threading.Thread(target=server.serve_forever, daemon=True)
         serving.start()
-        browser = pw.chromium.launch(executable_path=os.environ["EXAM_BROWSER_BIN"])
+        browser = pw.chromium.launch(executable_path=os.environ["GOSA_BROWSER_BIN"])
         try:
             context = browser.new_context(accept_downloads=True, locale=locale)
             page = context.new_page()
@@ -33,9 +33,49 @@ def workspace_page(locale="ko-KR"):
             server.server_close()
 
 
-@unittest.skipUnless(os.environ.get("EXAM_BROWSER_BIN") and find_spec("playwright") and find_spec("flask"),
-                     "browser integration requires Playwright and EXAM_BROWSER_BIN")
+@unittest.skipUnless(os.environ.get("GOSA_BROWSER_BIN") and find_spec("playwright") and find_spec("flask"),
+                     "browser integration requires Playwright and GOSA_BROWSER_BIN")
 class BrowserTests(unittest.TestCase):
+    def test_image_limit_on_upload_raw_edit_and_import(self):
+        from playwright.sync_api import expect
+
+        with workspace_page("en-US", MAX_IMAGES_PER_PROJECT=1) as page:
+            nav = page.get_by_role("navigation")
+            nav.get_by_role("button", name="Images").click()
+            picker = page.get_by_label("Image files", exact=True)
+            image = {"name": "moon-phases.svg", "mimeType": "image/svg+xml", "buffer": b"<svg/>"}
+            other = {**image, "name": "another.svg"}
+            message = "The number of images in a project cannot exceed 1."
+            picker.set_input_files([image, other])
+            expect(page.locator("#notice")).to_have_text(message)
+            expect(page.locator('[data-count="figures"]')).to_have_text("1")
+
+            page.once("dialog", lambda dialog: dialog.accept())
+            picker.set_input_files(image)
+            expect(page.locator("#save-state")).to_have_text("Unsaved changes")
+            page.locator("#raw-mode").click()
+            raw = page.locator("#raw-text")
+            images = json.loads(raw.input_value())
+            self.assertEqual(images, {"moon-phases.svg": "PHN2Zy8+"})
+            images["another.svg"] = ""
+            raw.fill(json.dumps(images))
+            page.get_by_role("button", name="Apply JSON").click()
+            expect(page.locator("#raw-error")).to_have_text(message)
+            del images["another.svg"]
+            raw.fill(json.dumps(images))
+            page.locator("#form-mode").click()
+
+            project = page.request.get(page.url + "api/start").json()["sample"]
+            project["figures"]["another.svg"] = ""
+            page.locator("#import").click()
+            modal = page.locator("#modal")
+            modal.get_by_label("Configuration file").set_input_files({
+                "name": "extra.project.json", "mimeType": "application/json",
+                "buffer": json.dumps(project).encode()})
+            modal.get_by_role("button", name="Import", exact=True).click()
+            expect(page.locator("#modal-error")).to_have_text(message)
+            expect(page.locator('[data-count="figures"]')).to_have_text("1")
+
     def assert_labels_fit(self, page, selector):
         problems = page.locator(selector).evaluate_all("""elements => {
           const failures = [];
@@ -116,7 +156,7 @@ class BrowserTests(unittest.TestCase):
     def test_signing_in_and_out_switches_language_with_the_account(self):
         from playwright.sync_api import expect
 
-        with workspace_page(locale="en-GB") as page:
+        with workspace_page(locale="en-GB", INVITE_CODE="Ab0XYz19") as page:
             language = page.locator("#ui-language")
             modal = page.locator("#modal")
             expect(page.locator("html")).to_have_attribute("lang", "en")
@@ -125,6 +165,11 @@ class BrowserTests(unittest.TestCase):
             modal.get_by_role("button", name="Create an account").click()
             modal.get_by_label("Username").fill("ExamWriter")
             modal.get_by_label("Password (at least 8 characters)").fill("example-test-pass")
+            invite = modal.get_by_label("Invitation code")
+            invite.fill("ab0XYz19")
+            modal.get_by_role("button", name="Create account and sign in").click()
+            expect(modal.locator("#modal-error")).to_have_text("Enter a valid invitation code.")
+            invite.fill("Ab0XYz19")
             modal.get_by_role("button", name="Create account and sign in").click()
             expect(page.locator("#account")).to_have_text("ExamWriter")
             language.select_option("ko")
@@ -139,6 +184,7 @@ class BrowserTests(unittest.TestCase):
             page.locator("#account").click()
             modal.get_by_label("Username").fill("ExamWriter")
             modal.get_by_label("Password", exact=True).fill("example-test-pass")
+            expect(modal.get_by_label("Invitation code")).to_have_count(0)
             modal.get_by_role("button", name="Sign in", exact=True).click()
             expect(page.get_by_label("시험지 제목", exact=True)).to_have_value("Ongoing draft")
             expect(language).to_have_value("ko")
@@ -255,6 +301,7 @@ class BrowserTests(unittest.TestCase):
             modal = page.locator("#modal")
             modal.get_by_role("button", name="Create an account").click()
             modal.get_by_label("Username").fill("PresetWriter")
+            expect(modal.get_by_label("Invitation code")).to_have_count(0)
             modal.get_by_label("Password (at least 8 characters)").fill("example-test-pass")
             modal.get_by_role("button", name="Create account and sign in").click()
             expect(page.locator("#account")).to_have_text("PresetWriter")
@@ -407,7 +454,7 @@ class BrowserTests(unittest.TestCase):
             page.get_by_label("선지 배치", exact=True).select_option("two-column")
             page.get_by_text("선지 1 설정", exact=True).click()
             page.get_by_label("선지 ID", exact=True).first.fill("first-option")
-            page.get_by_label("순서 고정", exact=True).first.check()
+            expect(page.get_by_label("순서 고정", exact=True)).to_have_count(0)
             page.get_by_text("소문항", exact=True).click()
             page.get_by_role("button", name="소문항 추가").click()
             page.get_by_label("문제", exact=True).nth(1).fill("Explain your choice.")
@@ -415,11 +462,18 @@ class BrowserTests(unittest.TestCase):
             page.locator("#raw-mode").click()
             q = json.loads(page.locator("#raw-text").input_value())[0]
             self.assertEqual(q["choice_layout"], "two-column")
-            self.assertTrue(q["choices"][0]["fixed"])
+            self.assertEqual(q["choices"][0]["id"], "first-option")
             self.assertEqual(q["subquestions"][0]["prompt"], "Explain your choice.")
             page.locator("#form-mode").click()
             nav.get_by_role("button", name="출제 설정").click()
             page.get_by_label("시험지 유형").select_option("2")
+            expect(page.get_by_label("유형별 선지 순서 변경")).to_have_count(0)
+            page.locator("#raw-mode").click()
+            raw = page.locator("#raw-text")
+            selection = json.loads(raw.input_value())
+            selection["settings"]["shuffle_choices"] = True
+            raw.fill(json.dumps(selection))
+            page.locator("#form-mode").click()
             page.locator("#generate").click()
             with page.expect_download() as batch:
                 modal.get_by_role("button", name="생성 후 내려받기").click()
@@ -428,7 +482,9 @@ class BrowserTests(unittest.TestCase):
                 self.assertIn("B/exam.pdf", archive.namelist())
                 manifest = archive.read("B/form.manifest.json")
                 row = next(q for q in json.loads(manifest)["questions"] if q["position"] == 1)
-                self.assertEqual(row["choices"][0], "first-option")
+                ids = [choice.get("id", str(i)) if isinstance(choice, dict) else str(i)
+                       for i, choice in enumerate(q["choices"], 1)]
+                self.assertEqual(row["choices"], ids)
             page.get_by_label("문항 선택", exact=True).select_option("manifest")
             page.get_by_label("순서 파일 선택").set_input_files({
                 "name": "form.manifest.json", "mimeType": "application/json", "buffer": manifest})

@@ -5,7 +5,7 @@ from . import ExamError, check_exam, generate_exam
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Typeset a one- or two-column A4 exam paper.")
+    parser = argparse.ArgumentParser(prog="gosa", description="Typeset a one- or two-column A4 exam paper with GOSA.")
     parser.add_argument("metadata", help="UTF-8 exam metadata JSON")
     parser.add_argument("bank", help="UTF-8 question bank JSONL")
     parser.add_argument("--style", metavar="FILE", help="optional JSON stylesheet")
@@ -27,7 +27,7 @@ def main():
     variants.add_argument("--forms", type=int, metavar="N", help="write forms A onward and their order manifests")
     variants.add_argument("--manifest", help="reprint a recorded form using its manifest")
     parser.add_argument("--keep-question-order", action="store_true", help="keep questions in selection order across forms")
-    parser.add_argument("--keep-choice-order", action="store_true", help="keep choices in bank order across forms")
+    parser.add_argument("--keep-choice-order", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--dpi", type=int, default=180, help="PNG pixels per inch (default: 180)")
     args = parser.parse_args()
     options = dict(style_path=args.style, figures_dir=args.figures, question_range=args.question_range,
@@ -45,7 +45,7 @@ def main():
         paths = generate_exam(
             args.metadata, args.bank, args.output, format=args.format,
             document=args.document, dpi=args.dpi, forms=args.forms, manifest_path=args.manifest,
-            shuffle_questions=not args.keep_question_order, shuffle_choices=not args.keep_choice_order, **options,
+            shuffle_questions=not args.keep_question_order, **options,
         )
     except (ExamError, OSError, UnicodeError) as exc:
         parser.exit(2, f"{parser.prog}: {exc}\n")

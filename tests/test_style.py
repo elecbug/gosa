@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from itertools import product
 from pathlib import Path
 
-from exam_genor import ExamError, generate_exam
+from gosa import ExamError, generate_exam
 
 
 class StyleTests(unittest.TestCase):
@@ -251,7 +251,7 @@ class StyleTests(unittest.TestCase):
         self.bank.write_text(json.dumps(question), encoding="utf-8")
         self.style.write_text('{"show":{"answer_lines":false}}', encoding="utf-8")
         output = self.root / "hidden"
-        subprocess.run([sys.executable, "-m", "exam_genor", str(self.meta), str(self.bank),
+        subprocess.run([sys.executable, "-m", "gosa", str(self.meta), str(self.bank),
                         "--format", "png", "--dpi", "72", "--style", str(self.style),
                         "-o", str(output)], check=True, capture_output=True)
         visible = generate_exam(self.meta, self.bank, self.root / "visible", format="png", dpi=72)

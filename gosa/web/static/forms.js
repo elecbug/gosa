@@ -582,11 +582,6 @@ function questionPanel(c, q, title) {
           saveAnswers();
           c.touch();
         }),
-        check(t("Keep position fixed"), object.fixed, (v) => {
-          attach();
-          object.fixed = v;
-          c.touch();
-        }),
         blocksEditor(c, object.blocks ?? [], (list) => {
           attach();
           object.blocks = list;
@@ -937,8 +932,10 @@ function figuresForm(c) {
     "aria-label": t("Image files"),
     onchange: async () => {
       try {
-        const added = {};
-        for (const file of input.files) {
+        const files = Array.from(input.files);
+        c.checkImageCount(new Set([...Object.keys(c.p.figures), ...files.map(file => file.name)]).size);
+        const added = new Map();
+        for (const file of files) {
           if (file.size > 15 * 1024 ** 2)
             throw Error(t("Each file can be up to 15 MB."));
           if (
@@ -946,16 +943,17 @@ function figuresForm(c) {
             !confirm(t("Replace the image {name}?", { name: file.name }))
           )
             continue;
-          Object.defineProperty(added, file.name, {
-            value: await readBase64(file),
-            enumerable: true,
-          });
+          added.set(file.name, await readBase64(file));
         }
+        const figures = { ...c.p.figures, ...Object.fromEntries(added) };
+        c.checkImageCount(Object.keys(figures).length);
         mutate(c, () => {
-          c.p.figures = { ...c.p.figures, ...added };
+          c.p.figures = figures;
         });
       } catch (e) {
         c.note(e.message);
+      } finally {
+        input.value = "";
       }
     },
   });
@@ -1204,17 +1202,12 @@ function selectionForm(c) {
       ),
     );
     if (s.forms) {
-      for (const [key, label] of [
-        ["shuffle_questions", t("Shuffle questions across forms")],
-        ["shuffle_choices", t("Shuffle choices across forms")],
-      ]) {
-        form.push(
-          check(label, s[key] ?? true, (v) => {
-            s[key] = v;
-            c.touch();
-          }),
-        );
-      }
+      form.push(
+        check(t("Shuffle questions across forms"), s.shuffle_questions ?? true, (v) => {
+          s.shuffle_questions = v;
+          c.touch();
+        }),
+      );
     }
   }
   const out = [panel(fields(...form))];

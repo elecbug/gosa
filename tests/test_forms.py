@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from xml.etree import ElementTree
 
-from exam_genor import ExamError, check_exam, generate_exam
+from gosa import ExamError, check_exam, generate_exam
 
 
 class FormTests(unittest.TestCase):
@@ -123,23 +123,32 @@ class FormTests(unittest.TestCase):
              {"id": "blue", "text": "Blue"}, {"id": "end", "text": "End", "fixed": True}],
              "answer": ["red", "end"]},
             {"prompt": "PartTwo", "points": 3, "answer_lines": 2, "answer": "PrivateAnswer"}]},
-            {"id": "two", "prompt": "Other", "answer": "Another", "points": 1})
+            {"id": "two", "prompt": "Other", "choices": ["First", "Second", "Third", "Fourth"],
+             "answer": 4, "explanation": "정답 4", "points": 1})
         self.assertEqual(check_exam(self.meta, self.bank)["points"], 6)
-        self.assertEqual(len(self.render("forms", forms=3, document="bundle", seed=5)), 12)
-        orders = [json.loads((self.root / "forms" / f / "form.manifest.json").read_text())["questions"]
-                  for f in "ABC"]
-        self.assertEqual(len({json.dumps(order) for order in orders}), 3)
-        a, b = [self.root / "forms" / name for name in "AB"]
-        plan = b / "form.manifest.json"
-        recorded = json.loads(plan.read_text())
-        self.assertEqual([q["id"] for q in recorded["questions"]], ["two", "one"])
-        self.assertEqual(recorded["questions"][1]["subquestions"][0]["choices"], ["blue", "red", "end"])
+        self.assertEqual(len(self.render("forms", forms=3, document="bundle", seed=5, shuffle_choices=True)), 12)
 
         def content(path):
             return subprocess.check_output(["pdftotext", "-layout", str(path), "-"])
 
-        self.assertIn(b"Answer (1), (3)", content(a / "answer-key.pdf"))
-        self.assertIn(b"Answer (2), (3)", content(b / "answer-key.pdf"))
+        for label in "ABC":
+            with self.subTest(form=label):
+                directory = self.root / "forms" / label
+                rows = json.loads((directory / "form.manifest.json").read_text())["questions"]
+                self.assertEqual([q["id"] for q in rows], ["two", "one"] if label == "B" else ["one", "two"])
+                by_id = {q["id"]: q for q in rows}
+                self.assertEqual(by_id["two"]["choices"], ["1", "2", "3", "4"])
+                self.assertEqual(by_id["one"]["subquestions"][0]["choices"], ["red", "blue", "end"])
+                paper = content(directory / "exam.pdf")
+                positions = [paper.index(word) for word in (b"First", b"Second", b"Third", b"Fourth")]
+                self.assertEqual(positions, sorted(positions))
+                key = content(directory / "answer-key.pdf")
+                self.assertIn(b"Answer (1), (3)", key)
+                self.assertIn(b"Answer (4)", key)
+                self.assertIn("정답 4".encode(), key)
+                self.assertNotIn("정답 4".encode(), paper)
+        b = self.root / "forms" / "B"
+        plan = b / "form.manifest.json"
         self.assertIn(b"PrivateAnswer", content(b / "answer-key.pdf"))
         for name in ("exam.pdf", "answer-sheet.pdf"):
             self.assertNotIn(b"PrivateAnswer", content(b / name))
@@ -147,6 +156,12 @@ class FormTests(unittest.TestCase):
         for path in self.render("replay", manifest_path=plan, document="bundle"):
             self.assertEqual(content(path), content(b / path.name))
         self.assertEqual(check_exam(self.meta, self.bank, manifest_path=plan)["form"], "B")
+        recorded = json.loads(plan.read_text())
+        recorded["questions"][1]["subquestions"][0]["choices"] = ["blue", "red", "end"]
+        historical = self.root / "historical.manifest.json"
+        historical.write_text(json.dumps(recorded))
+        old_key, = self.render("historical.pdf", manifest_path=historical, document="answer-key")
+        self.assertIn(b"Answer (2), (3)", content(old_key))
         self.questions({"prompt": "Changed"})
         with self.assertRaisesRegex(ExamError, "fingerprint"):
             self.render("mismatch.pdf", manifest_path=plan)

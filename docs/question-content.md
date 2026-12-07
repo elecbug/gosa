@@ -61,7 +61,7 @@ The [assessment metadata](../examples/assessment.meta.json), [question bank](../
 Pass the image directory with `--figures`. List filenames from that directory in each question’s `figures` array, in print order. Only the selected questions need their image files present. Photos such as JPEG and PNG and diagrams such as SVG work with both PDF and PNG output.
 
 ```sh
-exam-genor examples/science.meta.json examples/illustrated.questions.jsonl --figures examples/figures --style examples/science.style.json -o build/illustrated.pdf
+gosa examples/science.meta.json examples/illustrated.questions.jsonl --figures examples/figures --style examples/science.style.json -o build/illustrated.pdf
 ```
 
 ```jsonl
@@ -72,10 +72,10 @@ A filename alone uses the stylesheet’s `figures.width_percent`. For a per-imag
 
 ## Choice objects
 
-Each option can be a string or an object with `id`, `text`, `blocks` and `fixed`. Supply nonempty text, blocks, or both. IDs must be unique within that question; an omitted ID uses the original one-based position as a string. Use a number for an answer by position or a string for an answer by ID. Arrays support multiple correct choices. `fixed: true` keeps a choice in its original slot on every form.
+Each option can be a string or an object with `id`, `text` and `blocks`. Supply nonempty text, blocks, or both. IDs must be unique within that question. An omitted ID uses the original one-based position as a string. Use a number for an answer by position or a string for an answer by ID. Arrays support multiple correct choices. Every new form prints choices in the order given. Older banks that specify `fixed` are still supported.
 
 ```jsonl
-{"prompt":"Identify the diagram.","choice_layout":"two-column","choices":[{"id":"moon","blocks":[{"type":"image","file":"moon-phases.svg","width_percent":90}]},{"id":"other","text":"None of these","fixed":true}],"answer":"moon"}
+{"prompt":"Identify the diagram.","choice_layout":"two-column","choices":[{"id":"moon","blocks":[{"type":"image","file":"moon-phases.svg","width_percent":90}]},{"id":"other","text":"None of these"}],"answer":"moon"}
 ```
 
 Image widths in choices refer to the available width inside the choice cell.

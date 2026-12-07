@@ -140,6 +140,11 @@ def auth(action):
     if attempts > 24:
         abort(429, t("Please try again later."))
     if action == "register":
+        expected_code = current_app.config["INVITE_CODE"]
+        if expected_code:
+            code = body.get("invite_code")
+            if not isinstance(code, str) or not code.isascii() or not secrets.compare_digest(code, expected_code):
+                abort(403, t("Enter a valid invitation code."))
         if not re.fullmatch(r"[\w.@+-]{2,60}", username) or len(password) < 8:
             abort(400, t("Use 2–60 letters or digits for your username and at least 8 characters for your password."))
         try:

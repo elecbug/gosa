@@ -72,7 +72,7 @@ def check_exam(metadata_path, bank_path, *, style_path=None, figures_dir=None, m
     exam, report, _ = _prepare(metadata_path, bank_path, style_path, figures_dir, None, selection, manifest=manifest)
     if manifest is not None:
         ordered, _ = make_form(exam["questions"], manifest["bank_sha256"], None, 0,
-                               shuffle_questions=False, shuffle_choices=False, manifest=manifest)
+                               shuffle_questions=False, manifest=manifest)
         original = {row["position"]: row for row in report["questions"]}
         missing = {row["position"] for row in report["questions"] if row["number"] in report["missing_answers"]}
         report["questions"] = [dict(original[q["position"]], number=i) for i, q in enumerate(ordered, 1)]
@@ -113,9 +113,12 @@ def generate_exam(
     metadata_path, bank_path, output, *, format="pdf", question_range=None,
     random_count=None, seed=None, dpi=180, style_path=None, figures_dir=None,
     document="exam", blueprint_path=None, total_points=None, forms=None, manifest_path=None,
-    shuffle_questions=True, shuffle_choices=True,
+    shuffle_questions=True, shuffle_choices=False,
 ) -> list[Path]:
-    """Write a paper, key, answer sheet or matched bundle. Return the published paths."""
+    """Write exam documents and return their paths.
+
+    New forms use bank choice order. The legacy shuffle_choices keyword is ignored.
+    """
     destination = Path(output)
     if format not in ("pdf", "png"):
         raise ExamError("format must be 'pdf' or 'png'")
@@ -159,8 +162,7 @@ def generate_exam(
             folder = staged
             if forms is not None or manifest is not None:
                 questions, plan = make_form(exam["questions"], report["bank_sha256"], variant_seed, index,
-                                            shuffle_questions=shuffle_questions, shuffle_choices=shuffle_choices,
-                                            manifest=manifest)
+                                            shuffle_questions=shuffle_questions, manifest=manifest)
                 current = {**exam, "questions": questions, "form": plan["form"]}
                 if forms is not None:
                     folder = staged / plan["form"]

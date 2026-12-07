@@ -41,7 +41,7 @@ While drafting, a question with an empty prompt still prints its number and avai
 | `prompt` | String | Question text. May be blank during layout. The selection check requires a nonempty prompt. |
 | `passage` | String | Reading or observation below the prompt |
 | `figures` | Array of filenames or image objects | Centered images below the prompt and passage, before the choices |
-| `choices` | Array of strings or objects | Numbered options with optional IDs, blocks and fixed positions |
+| `choices` | Array of strings or objects | Options in print order, with optional IDs and content blocks |
 | `answer_lines` | Nonnegative integer | Number of ruled lines for handwriting, default 0 |
 | `points` | Nonnegative integer | Score after the prompt, as in `04 Which object orbits Earth? (2 pts)`. Omitted when absent. |
 | `id` | Unique nonempty string | Stable bank identifier in the preview and teacher key |

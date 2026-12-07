@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
 
-const out = "../exam_genor/web/static/styled-editor";
+const out = "../gosa/web/static/styled-editor";
 const result = await build({
   entryPoints: ["editor.js"],
   bundle: true,

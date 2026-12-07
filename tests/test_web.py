@@ -1,19 +1,21 @@
 import base64
 import io
+import os
 import tempfile
 import unittest
 import zipfile
 from importlib.util import find_spec
 from pathlib import Path
+from unittest.mock import patch
 
 
 @unittest.skipUnless(find_spec("flask"), "install the web extra to run HTTP integration tests")
 class WebTests(unittest.TestCase):
     def setUp(self):
-        from exam_genor.web.app import create_app
+        from gosa.web.app import create_app
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.config = {"DATABASE": str(Path(directory.name) / "accounts.db"), "TESTING": True}
+        self.config = {"DATABASE": str(Path(directory.name) / "accounts.db"), "TESTING": True, "INVITE_CODE": ""}
         self.app = create_app(self.config)
         self.client = self.app.test_client()
         self.sample = self.client.get("/api/start").json["sample"]
@@ -28,6 +30,36 @@ class WebTests(unittest.TestCase):
         cookie = response.headers["Set-Cookie"]
         self.assertIn("HttpOnly", cookie)
         self.assertIn("SameSite=Lax", cookie)
+
+    def test_invite_required_only_for_registration(self):
+        from gosa.web.app import create_app
+
+        credentials = {"username": "NewWriter", "password": "example-test-pass"}
+        code = "Ab0XYz19"
+        with patch.dict(os.environ, {"GOSA_INVITE_CODE": code}):
+            gated = create_app({"DATABASE": self.config["DATABASE"]}).test_client()
+        public = gated.get("/api/start")
+        self.assertTrue(public.json["invite_required"])
+        self.assertNotIn(code.encode(), public.data)
+        self.assertNotIn(code.encode(), gated.get("/").data)
+        for extra in ({}, {"invite_code": ""}, {"invite_code": code.swapcase()}, {"invite_code": 12345678},
+                      {"invite_code": "가입코드"}):
+            with self.subTest(extra=extra):
+                rejected = self.post("auth/register", {**credentials, **extra}, gated)
+                self.assertEqual(rejected.status_code, 403)
+                self.assertIsNone(gated.get_cookie("exam_session"))
+        self.assertEqual(self.post("auth/register", {**credentials, "invite_code": code}, gated).status_code, 200)
+        self.post("auth/logout", {}, gated)
+        self.assertEqual(self.post("auth/login", credentials, gated).status_code, 200)
+        self.assertFalse(self.client.get("/api/start").json["invite_required"])
+        self.register("OpenRegistration")
+
+    def test_invalid_invite_configuration_rejected_at_startup(self):
+        from gosa.web.app import create_app
+
+        for code in ("short", "123456789", "abcdefgh!", "초대코드1234", "        "):
+            with self.subTest(code=code), self.assertRaisesRegex(ValueError, "GOSA_INVITE_CODE"):
+                create_app({**self.config, "INVITE_CODE": code})
 
     def test_private_project_persists_and_conflicts_are_detected(self):
         self.assertEqual(self.post("projects", {"project": self.sample}).status_code, 401)
@@ -48,7 +80,7 @@ class WebTests(unittest.TestCase):
         self.post("auth/logout", {})
         self.client.set_cookie("exam_session", previous_cookie)
         self.assertEqual(self.client.get(path).status_code, 401)
-        from exam_genor.web.app import create_app
+        from gosa.web.app import create_app
         restarted = create_app(self.config).test_client()
         self.assertEqual(self.post("auth/login", {"username": "writer", "password": "wrong"}, restarted).status_code, 401)
         self.post("auth/login", {"username": "writer", "password": "example-test-pass"}, restarted)
@@ -72,6 +104,34 @@ class WebTests(unittest.TestCase):
         pdf = self.post("render/download", {"project": saved})
         self.assertEqual(pdf.status_code, 200)
         self.assertTrue(pdf.data.startswith(b"%PDF"))
+
+    def test_configured_image_limit_is_per_project(self):
+        from gosa.web.app import create_app
+
+        with patch.dict(os.environ, {"GOSA_MAX_IMAGES_PER_PROJECT": "2"}):
+            self.client = create_app(self.config).test_client()
+        self.assertEqual(self.client.get("/api/start").json["max_images_per_project"], 2)
+        self.register("Illustrator")
+        images = self.sample["figures"]
+        images["second.svg"] = images["moon-phases.svg"]
+        body = {"project": self.sample}
+        first = self.post("projects", body)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(self.post("projects", body).status_code, 201)
+        path = "/api/projects/" + first.json["id"]
+
+        images["third.svg"] = images["second.svg"]
+        self.assertEqual(self.post("projects", body).status_code, 400)
+        update = {**body, "revision": 1}
+        rejected = self.client.put(path, json=update, headers=self.headers)
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("최대 2개", rejected.json["error"])
+        self.assertEqual(len(self.client.get(path).json["project"]["figures"]), 2)
+        for action in ("check", "preview", "download"):
+            self.assertEqual(self.post("render/" + action, body).status_code, 400)
+
+        del images["second.svg"]
+        self.assertEqual(self.client.put(path, json=update, headers=self.headers).json["revision"], 2)
 
     def test_download_preview_and_check_use_the_generator(self):
         self.sample["settings"].update(mode="range", range="1,4")
@@ -138,7 +198,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.post("render/check", {"project": self.sample}).status_code, 400)
 
     def test_style_templates_are_private_versioned_and_independent(self):
-        from exam_genor.web.app import create_app
+        from gosa.web.app import create_app
 
         collection = "/api/style-templates"
         style = {"layout": {"columns": 1}, "show": {"points": False}}
@@ -187,7 +247,7 @@ class WebTests(unittest.TestCase):
         bad = self.post("render/check", data)
         self.assertEqual(bad.status_code, 422)
         self.assertIn("2번 문항", bad.json["error"])
-        self.assertNotIn("worker.py", bad.json["error"])
+        self.assertNotIn("gosa: ", bad.json["error"])
 
         self.sample["settings"].update(mode="range", range="5")
         self.sample["style"] = {"layout": {"candidate_fields_position": "bottom"}}

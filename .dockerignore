@@ -2,7 +2,7 @@
 !pyproject.toml
 !README.md
 !LICENSE
-!exam_genor/
-!exam_genor/**
+!gosa/
+!gosa/**
 **/__pycache__
 **/*.pyc

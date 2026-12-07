@@ -5,7 +5,7 @@
 ## Generate documents
 
 ```python
-from exam_genor import generate_exam
+from gosa import generate_exam
 
 pages = generate_exam(
     "examples/science.meta.json",
@@ -27,6 +27,6 @@ Use `style_path` for a stylesheet, `figures_dir` for images, `blueprint_path` fo
 
 ## Forms and replay
 
-Pass `forms=3` to write A, B and C directories with manifests. `shuffle_questions=False` or `shuffle_choices=False` preserves the corresponding order. For another copy of one form use `manifest_path="build/forms/B/form.manifest.json"` with the original bank. `check_exam` also accepts `manifest_path`.
+Pass `forms=3` to write A, B and C directories with manifests. Use `shuffle_questions=False` to keep question order across forms. New forms always print choices in bank order, including when an older caller passes `shuffle_choices=True`. To reproduce a form with its recorded question and choice order, pass `manifest_path="build/forms/B/form.manifest.json"` with the original bank. `check_exam` also accepts `manifest_path`.
 
 A rendering or validation error raises `ExamError`. A multi-document export publishes the directory after all files have rendered.

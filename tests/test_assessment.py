@@ -8,8 +8,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
-from exam_genor import ExamError, check_exam, generate_exam
-from exam_genor.assembly import assemble
+from gosa import ExamError, check_exam, generate_exam
+from gosa.assembly import assemble
 
 
 class AssessmentTests(unittest.TestCase):
@@ -76,7 +76,7 @@ class AssessmentTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("pdftotext"), "PDF inspection requires pdftotext")
     def test_bundle_uses_same_draw_and_keeps_grading_off_student_copies(self):
-        with patch("exam_genor.assemble", wraps=assemble) as selection:
+        with patch("gosa.assemble", wraps=assemble) as selection:
             exam, key, sheet = self.render("bundle", document="bundle", random_count=4)
             selection.assert_called_once()
         def content(path):

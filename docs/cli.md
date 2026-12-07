@@ -8,15 +8,15 @@ Use Python 3.10 or later. From the repository root, run the following commands i
 
 ```sh
 python -m pip install .
-exam-genor examples/science.meta.json examples/science.questions.jsonl -o build/science.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl -o build/science.pdf
 ```
 
-Open `build/science.pdf` to print the full paper. You can also run the CLI as `python -m exam_genor`. The Python package includes the typesetting engine. For Korean text, install a system font with Hangul coverage, such as Noto Sans CJK KR and Noto Serif CJK KR.
+Open `build/science.pdf` to print the full paper. You can also run the CLI as `python -m gosa`. The Python package includes the typesetting engine. For Korean text, install a system font with Hangul coverage, such as Noto Sans CJK KR and Noto Serif CJK KR.
 
 ## Generate a matched exam, key and answer sheet
 
 ```sh
-exam-genor examples/assessment.meta.json examples/assessment.questions.jsonl --figures examples/figures \
+gosa examples/assessment.meta.json examples/assessment.questions.jsonl --figures examples/figures \
   --blueprint examples/assessment.blueprint.json --seed 17 --document bundle -o build/assessment
 ```
 
@@ -28,13 +28,13 @@ The teacher key includes final numbers, optional bank IDs, scores, answers, expl
 
 ```sh
 # Include positions 2 through 5 and position 8.
-exam-genor examples/science.meta.json examples/science.questions.jsonl --range 2-5,8 -o build/review.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl --range 2-5,8 -o build/review.pdf
 
 # Draw four questions and reproduce their order with the same seed.
-exam-genor examples/science.meta.json examples/science.questions.jsonl --random 4 --seed 17 -o build/quiz.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl --random 4 --seed 17 -o build/quiz.pdf
 
 # Export the whole paper as 200 DPI images.
-exam-genor examples/science.meta.json examples/science.questions.jsonl --all --format png --dpi 200 -o build/pages
+gosa examples/science.meta.json examples/science.questions.jsonl --all --format png --dpi 200 -o build/pages
 ```
 
 Omit the selection flag or pass `--all` to use the whole bank. Ranges use one-based positions in the bank, ignore blank lines, include both endpoints and preserve bank order. Overlapping ranges include each position once. Random selection samples without replacement and prints in draw order. The same bank, seed and Python version reproduce the selection. The printed paper numbers the selected questions starting at 1.
@@ -56,7 +56,7 @@ Use a UTF-8 blueprint JSON file to draw specified numbers of questions without r
 ```
 
 ```sh
-exam-genor examples/assessment.meta.json examples/assessment.questions.jsonl --figures examples/figures \
+gosa examples/assessment.meta.json examples/assessment.questions.jsonl --figures examples/figures \
   --blueprint examples/assessment.blueprint.json --seed 17 --check
 ```
 
@@ -64,11 +64,11 @@ exam-genor examples/assessment.meta.json examples/assessment.questions.jsonl --f
 
 ## Generate and reprint forms
 
-Run these commands from the repository root. A keeps the selected order. Later forms change question groups within each section and movable choices within each question or subquestion. Members of a shared passage retain their bank order. Add `--keep-choice-order` or `--keep-question-order` to preserve either order. A single possible order can appear in multiple forms.
+Run these commands from the repository root. Form A keeps the selected question order. Later forms shuffle question groups within each section. Questions sharing a passage stay together in bank order. Use `--keep-question-order` to keep the same question order across forms. When there are fewer possible orders than forms, an order can repeat. Choices in every question and subquestion keep their original numbers, so an explanation such as “Answer 4” applies to every form.
 
 ```sh
-exam-genor examples/forms.meta.json examples/forms.questions.jsonl --figures examples/figures --forms 3 --seed 17 --document bundle -o build/forms
-exam-genor examples/forms.meta.json examples/forms.questions.jsonl --figures examples/figures --manifest build/forms/B/form.manifest.json --document bundle -o build/reprint-B
+gosa examples/forms.meta.json examples/forms.questions.jsonl --figures examples/figures --forms 3 --seed 17 --document bundle -o build/forms
+gosa examples/forms.meta.json examples/forms.questions.jsonl --figures examples/figures --manifest build/forms/B/form.manifest.json --document bundle -o build/reprint-B
 ```
 
 `--forms N` accepts 1–26. Each lettered directory contains the requested documents and `form.manifest.json` with final bank positions, question IDs and choice IDs (including subquestions). Replay reads those orders directly and checks the original question bank fingerprint. Keep the same metadata, stylesheet, figures and fonts for matching print layout. Use `--manifest` without other selection or seed flags.

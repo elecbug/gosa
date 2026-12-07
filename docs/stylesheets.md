@@ -19,7 +19,7 @@ Pass a UTF-8 JSON stylesheet with `--style` for either output format. Include on
 Try the supplied [example stylesheet](../examples/science.style.json) with the science question bank.
 
 ```sh
-exam-genor examples/science.meta.json examples/science.questions.jsonl --style examples/science.style.json -o build/styled-science.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl --style examples/science.style.json -o build/styled-science.pdf
 ```
 
 | Group | Settings and defaults | Effect |
@@ -48,7 +48,7 @@ The footer uses the width between the page margins. A centered page number stays
 
 ## Question and choice numbering
 
-Set `layout.question_number_style` for main questions and `layout.choice_number_style` for multiple-choice options. The example above labels the first question `1.` and its choices ①, ② and ③. The teacher key uses the choice style for correct answers, and the student answer sheet uses it for marking positions. The same settings apply to shuffled forms. Circled numbers above 50 use a drawn circle around the decimal number.
+Set `layout.question_number_style` for main questions and `layout.choice_number_style` for multiple-choice options. The example above labels the first question `1.` and its choices ①, ② and ③. The teacher key uses the choice style for correct answers, and the student answer sheet uses it for marking positions. These settings apply to every exam form. Circled numbers above 50 use a drawn circle around the decimal number.
 
 | Value | Printed numbers |
 | --- | --- |

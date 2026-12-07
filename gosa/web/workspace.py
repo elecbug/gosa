@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
 
-from flask import abort, jsonify, send_file
+from flask import abort, current_app, jsonify, send_file
 from werkzeug.exceptions import BadRequest, UnprocessableEntity
 
 from .i18n import t
@@ -26,8 +26,8 @@ class RenderInputError(UnprocessableEntity):
 
 
 def render_message(stderr):
-    detail = next((line.removeprefix("worker.py: ") for line in stderr.splitlines()
-                   if line.startswith("worker.py: ")), "")
+    detail = next((line.removeprefix("gosa: ") for line in stderr.splitlines()
+                   if line.startswith("gosa: ")), "")
     if not detail:
         return t("Check the questions and output settings.")
     if " is not a file inside " in detail:
@@ -84,6 +84,9 @@ def project_data(data):
     for key in ("metadata", "style", "settings", "blueprint", "figures"):
         if not isinstance(data.get(key), dict):
             abort(400, t("{key} must be a JSON object.", key=key))
+    limit = current_app.config["MAX_IMAGES_PER_PROJECT"]
+    if limit and len(data["figures"]) > limit:
+        abort(400, t("The number of images in a project cannot exceed {limit}.", limit=limit))
     presets = data.get("selection_presets", [])
     if not isinstance(presets, list):
         abort(400, t("Each saved selection needs a unique name, settings and a blueprint."))
@@ -188,7 +191,7 @@ def _render(data, action, deadline, warning=None):
         assets.mkdir()
         for name, encoded in data["figures"].items():
             (assets / name).write_bytes(base64.b64decode(encoded))
-        cmd = [sys.executable, "-m", "exam_genor.web.worker", "exam.meta.json", "exam.questions.jsonl",
+        cmd = [sys.executable, "-m", "gosa.web.worker", "exam.meta.json", "exam.questions.jsonl",
                "--style", "exam.style.json", "--figures", "figures"]
         if mode == "range":
             if not isinstance(settings.get("range"), str):
@@ -206,9 +209,8 @@ def _render(data, action, deadline, warning=None):
         forms = numeric(settings, "forms", 1, 26) if mode != "manifest" else None
         if forms and action != "check":
             cmd.extend(["--forms", str(1 if action == "preview" else forms)])
-            for key, option in (("shuffle_choices", "--keep-choice-order"), ("shuffle_questions", "--keep-question-order")):
-                if settings.get(key, True) is False:
-                    cmd.append(option)
+            if settings.get("shuffle_questions", True) is False:
+                cmd.append("--keep-question-order")
         if mode in ("random", "blueprint") or (forms and action != "check"):
             seed = numeric(settings, "seed", -(2**53 - 1), 2**53 - 1)
             cmd.extend(["--seed", str(seed if seed is not None else 17)])

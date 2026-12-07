@@ -1,4 +1,5 @@
 {
+  "name": "gosa",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -7,7 +8,7 @@ from flask import Flask, abort, g, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import generate_password_hash
 
-from exam_genor.style import DEFAULT_STYLE
+from gosa.style import DEFAULT_STYLE
 from .i18n import GUEST_LANGUAGE_COOKIE, KOREAN, language_settings, t
 from . import store
 from .workspace import run_project
@@ -15,11 +16,18 @@ from .workspace import run_project
 
 def create_app(config=None):
     app = Flask(__name__, static_url_path="/assets")
-    data_dir = Path(os.environ.get("EXAM_DATA_DIR", Path.home() / ".local/share/exam-genor"))
+    data_dir = Path(os.environ.get("GOSA_DATA_DIR") or os.environ.get("EXAM_DATA_DIR") or Path.home() / ".local/share/gosa")
+    image_limit = os.environ.get("GOSA_MAX_IMAGES_PER_PROJECT", "0")
+    if not image_limit.isascii() or not image_limit.isdecimal():
+        raise ValueError("GOSA_MAX_IMAGES_PER_PROJECT must be a nonnegative integer")
     app.config.from_mapping(DATABASE=str(data_dir / "workspace.sqlite3"), MAX_CONTENT_LENGTH=24 * 1024**2,
-                            COOKIE_SECURE=os.environ.get("EXAM_COOKIE_SECURE") == "1",
+                            MAX_IMAGES_PER_PROJECT=int(image_limit),
+                            INVITE_CODE=os.environ.get("GOSA_INVITE_CODE", ""),
+                            COOKIE_SECURE=os.environ.get("GOSA_COOKIE_SECURE", os.environ.get("EXAM_COOKIE_SECURE")) == "1",
                             DUMMY_HASH=generate_password_hash(os.urandom(24).hex()))
     app.config.update(config or {})
+    if app.config["INVITE_CODE"] and not re.fullmatch(r"[A-Za-z0-9]{8}", app.config["INVITE_CODE"]):
+        raise ValueError("GOSA_INVITE_CODE must be empty or exactly 8 ASCII letters or digits")
     app.teardown_appcontext(store.close_db)
     store.init_db(app)
     app.register_blueprint(store.api)
@@ -71,7 +79,8 @@ def create_app(config=None):
     @app.get("/api/start")
     def start():
         sample = json.loads(Path(__file__).with_name("starter.project.json").read_text(encoding="utf-8"))
-        return jsonify(sample=sample, defaults=DEFAULT_STYLE)
+        return jsonify(sample=sample, defaults=DEFAULT_STYLE, max_images_per_project=app.config["MAX_IMAGES_PER_PROJECT"],
+                       invite_required=bool(app.config["INVITE_CODE"]))
 
     @app.post("/api/render/<action>")
     def render(action):

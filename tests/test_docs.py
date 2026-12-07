@@ -32,7 +32,7 @@ class DocumentationTests(unittest.TestCase):
             self.assertIn(korean.with_name(korean.name.removesuffix(".kr.md") + ".md"), files)
 
     def test_web_guide_names_the_controls_in_both_languages(self):
-        catalog = json.loads((ROOT / "exam_genor/web/static/ko.json").read_text(encoding="utf-8"))
+        catalog = json.loads((ROOT / "gosa/web/static/ko.json").read_text(encoding="utf-8"))
         for guide in ("web-editor", "input-formats"):
             source = (ROOT / f"docs/{guide}.md").read_text(encoding="utf-8")
             translated = (ROOT / f"docs/{guide}.kr.md").read_text(encoding="utf-8")

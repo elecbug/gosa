@@ -19,7 +19,7 @@ PDF·PNG 모두 `--style`로 UTF-8 JSON 파일을 전달합니다. 바꾸려는 
 과학 문제은행에 [예제 스타일](../examples/science.style.json)을 적용해 볼 수 있습니다.
 
 ```sh
-exam-genor examples/science.meta.json examples/science.questions.jsonl --style examples/science.style.json -o build/styled-science.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl --style examples/science.style.json -o build/styled-science.pdf
 ```
 
 | 그룹 | 항목과 기본값 | 효과 |
@@ -48,7 +48,7 @@ exam-genor examples/science.meta.json examples/science.questions.jsonl --style e
 
 ## 문제와 선지 번호 스타일
 
-`layout.question_number_style`로 문제 번호를, `layout.choice_number_style`로 객관식 선지 번호를 지정합니다. 위 예시에서는 문제 번호가 `1.`, 선지 번호가 ①, ②, ③으로 인쇄됩니다. 교사용 정답지의 정답 번호와 학생용 답안지의 표시 칸에도 선지 번호 스타일을 적용합니다. 선지 순서를 섞은 시험지도 같은 설정을 따릅니다. 원문자 형식에서 51번부터는 숫자 둘레에 원을 그립니다.
+`layout.question_number_style`로 문제 번호를, `layout.choice_number_style`로 객관식 선지 번호를 지정합니다. 위 예시에서는 문제 번호가 `1.`, 선지 번호가 ①, ②, ③으로 인쇄됩니다. 교사용 정답지의 정답 번호와 학생용 답안지의 표시 칸에도 선지 번호 스타일을 적용합니다. 모든 시험지 유형에 같은 설정을 적용합니다. 원문자 형식에서 51번부터는 숫자 둘레에 원을 그립니다.
 
 | 값 | 인쇄되는 번호 |
 | --- | --- |

@@ -1,0 +1,1 @@
+"""Web workspace for GOSA."""

@@ -2,7 +2,7 @@
 
 import sys
 
-from exam_genor.__main__ import main
+from gosa.__main__ import main
 
 
 if __name__ == "__main__":

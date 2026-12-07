@@ -40,7 +40,7 @@ def load_manifest(path):
 
 
 class FormOrdering:
-    """Enumerate combinations of permutations across choices and passage groups."""
+    """Permute question groups within each section for a given form index."""
 
     def __init__(self, seed, form_index):
         self.rng = random.Random(seed)
@@ -71,20 +71,18 @@ class FormOrdering:
         return ordered
 
 
-def _choice_order(q, ordering, recorded):
+def _choice_order(q, recorded):
     choices = q["choices"]
     ids = [c["id"] for c in choices]
-    if recorded is None:
-        movable = [key for key, c in zip(ids, choices) if not c["fixed"]]
-        shuffled = iter(ordering.permute(movable) if ordering else movable)
-        order = [key if c["fixed"] else next(shuffled) for key, c in zip(ids, choices)]
-    else:
+    order = ids
+    if recorded is not None:
         order = recorded.get("choices")
         if (not isinstance(order, list) or not all(isinstance(key, str) for key in order)
                 or sorted(order) != sorted(ids) or any(c["fixed"] and order[i] != ids[i] for i, c in enumerate(choices))):
             raise ExamError("manifest contains an invalid choice order")
-    mapping = {c["id"]: c for c in choices}
-    q["choices"] = [mapping[key] for key in order]
+        if order != ids:
+            mapping = {c["id"]: c for c in choices}
+            q["choices"] = [mapping[key] for key in order]
     if choices and q["answer"] is not None:
         q["answer"] = sorted(order.index(ids[i - 1]) + 1 for i in q["answer"])
     children = q["subquestions"]
@@ -93,11 +91,11 @@ def _choice_order(q, ordering, recorded):
         recorded is not None and not all(isinstance(r, dict) for r in saved)
     ):
         raise ExamError("manifest subquestions do not match the bank")
-    return {"choices": order, "subquestions": [_choice_order(child, ordering, r)
+    return {"choices": order, "subquestions": [_choice_order(child, r)
                                               for child, r in zip(children, saved)]}
 
 
-def make_form(questions, bank_digest, seed, index, *, shuffle_questions, shuffle_choices, manifest=None):
+def make_form(questions, bank_digest, seed, index, *, shuffle_questions, manifest=None):
     selected = copy.deepcopy(questions)
     ordering = FormOrdering(seed, index)
     saved = {r["position"]: r for r in manifest["questions"]} if manifest is not None else {}
@@ -106,7 +104,7 @@ def make_form(questions, bank_digest, seed, index, *, shuffle_questions, shuffle
         record = saved.get(q["position"])
         if record is not None and record.get("id") != (q["id"] or None):
             raise ExamError("manifest question ID does not match its position")
-        choices[q["position"]] = _choice_order(q, ordering if shuffle_choices else None, record)
+        choices[q["position"]] = _choice_order(q, record)
     if manifest is None:
         ordered = []
         for _, members in groupby(selected, key=lambda q: q["section"]):

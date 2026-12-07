@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from xml.etree import ElementTree
 
-from exam_genor import generate_exam
-from exam_genor.markup import Formatter
+from gosa import generate_exam
+from gosa.markup import Formatter
 
 
 class MarkupTests(unittest.TestCase):

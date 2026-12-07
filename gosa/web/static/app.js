@@ -6,6 +6,8 @@ const $ = (id) => document.getElementById(id);
 let project,
   defaults,
   sample,
+  maxImagesPerProject,
+  inviteRequired,
   tab = "metadata",
   raw = false,
   rawChanged = false,
@@ -103,6 +105,10 @@ async function api(path, method = "GET", data, signal) {
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+function checkImageCount(count) {
+  if (maxImagesPerProject > 0 && count > maxImagesPerProject)
+    throw Error(t("The number of images in a project cannot exceed {limit}.", { limit: maxImagesPerProject }));
+}
 function shape(p) {
   if (
     !p ||
@@ -162,6 +168,7 @@ function ctx() {
     p: project,
     defaults,
     index,
+    checkImageCount,
     choose: (i) => (index = i),
     redraw: draw,
     touch,
@@ -221,6 +228,7 @@ function commitRaw() {
       next.settings = value.settings;
       next.blueprint = value.blueprint;
     } else next[tab] = value;
+    if (tab === "figures") checkImageCount(Object.keys(value).length);
     project = shape(next);
     rawChanged = false;
     $("raw-error").hidden = true;
@@ -502,6 +510,17 @@ function authDialog(after, register = false) {
     required: true,
     autocomplete: register ? "new-password" : "current-password",
   });
+  const invite = register && inviteRequired
+    ? el("input", {
+        required: true,
+        pattern: "[A-Za-z0-9]{8}",
+        maxLength: 8,
+        autocapitalize: "none",
+        autocomplete: "off",
+        spellcheck: false,
+        placeholder: t("8 letters or digits"),
+      })
+    : null;
   const form = el(
     "form",
     { class: "stack" },
@@ -516,6 +535,7 @@ function authDialog(after, register = false) {
       ),
       pass,
     ),
+    invite && el("label", { class: "field" }, el("span", {}, t("Invitation code")), invite),
     el(
       "button",
       { type: "submit", class: "primary" },
@@ -533,6 +553,7 @@ function authDialog(after, register = false) {
           await api("auth/" + (register ? "register" : "login"), "POST", {
             username: name.value,
             password: pass.value,
+            invite_code: invite?.value,
           })
         ).json();
         modal.close();
@@ -861,6 +882,7 @@ function transfer(importing) {
         const data = key === "questions" ? parseBank(text) : JSON.parse(text);
         if (key === "project") {
           shape(data);
+          checkImageCount(Object.keys(data.figures).length);
           if (!mayLeave()) return;
           replaceProject(data);
           dirty = true;
@@ -1046,6 +1068,8 @@ async function init() {
   ]);
   sample = start.sample;
   defaults = start.defaults;
+  maxImagesPerProject = start.max_images_per_project;
+  inviteRequired = start.invite_required;
   applySession(session);
   const linkedId = /^#project\/([0-9a-f]{24})$/.exec(location.hash)?.[1];
   let saved;

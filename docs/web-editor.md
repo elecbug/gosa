@@ -11,7 +11,7 @@ Set **Exam details → Print language** to change labels on the printed paper. S
 ## Edit an exam
 
 1. Open **Exam details** to enter the exam title, candidate fields and sections. Each section can have its own title and column count.
-2. In **Question bank**, enter the prompt, response type, points and answer. For multiple choice, tick each correct choice. Focus a choice to access its formatting tools. Open **Choice settings** for layout and **Choice 1 settings** for an ID, fixed position or content blocks. Use **Passage and materials** for a passage, image or table, and **Subquestions** for a multipart question. **Classification and layout** controls section assignment, column breaks and full-width questions.
+2. In **Question bank**, enter the prompt, response type, points and answer. For multiple choice, tick each correct choice. Focus a choice to access its formatting tools. Open **Choice settings** for layout and **Choice 1 settings** for a choice ID or content blocks. Use **Passage and materials** for a passage, image or table, and **Subquestions** for a multipart question. **Classification and layout** controls section assignment, column breaks and full-width questions.
 3. Use **Form** for labeled inputs and checkboxes. Use **JSON** to edit the current section’s source and **Apply JSON** to apply it. Invalid JSON stays editable. Printable text fields have **Source** and **Styled** views of the same Markdown. Focus the text to show its floating formatting toolbar, or use the keyboard shortcuts in either view. Press Escape to dismiss the toolbar. Click a rendered equation to edit its LaTeX.
 4. In **Style → Page layout**, use **Column fill** to choose **Balance heights** (default) or **Fill left column first** for two-column sections. Set **Question numbering** and **Choice numbering** independently. For example, print questions as 01, 02 and choices as ①, ②. **Candidate field columns** sets the number of fields per row on the exam and student answer sheet. This section also controls question columns, choice layout, candidate field position and image width. Expand **Visibility**, **Margins and spacing**, **Typography and alignment** or **Colors** for detailed settings.
 
@@ -21,7 +21,7 @@ Set **Written workspace (mm)** under **Style → Margins and spacing** to reserv
 
 ## Selection, preview and download
 
-In **Selection**, choose a range, a random draw or a quota under **Question selection**. **Check selection** shows the resulting question count and score. Under **Exam forms**, choose how many forms to generate and whether to shuffle questions and choices. The web editor uses seed 17 when the seed field is empty.
+In **Selection**, choose a range, a random draw or a quota under **Question selection**. **Check selection** shows the resulting question count and score. Under **Exam forms**, choose how many forms to generate and whether to shuffle questions. Choices keep their original numbers on every form. The web editor uses seed 17 when the seed field is empty.
 
 At the bottom of **Selection**, enter a **Selection name** under **Saved selections** and choose **Save current settings**. Each entry stores this project's selection and output settings together with its quota blueprint or selected manifest. Choose **Apply** to restore a copy. To update an entry, save again with the same name and confirm. Saving or deleting an entry while signed in saves the current project to your account. As a guest, export the full project to keep the list.
 
@@ -45,6 +45,8 @@ For a blank paper, use an empty bank with **All questions**. If assembly fails, 
 A full project contains the metadata, questions, stylesheet, blueprint, output settings, saved selections and Base64-encoded images.
 
 ## Projects and style templates
+
+If the registration form shows **Invitation code**, enter the eight-character code from the administrator, including its original capitalization. Returning users sign in with their username and password.
 
 Choose **Save** or press Ctrl+S (Command+S on macOS) while editing. If prompted, sign in or create an account to finish saving the current project. Open a saved draft from **My projects**. If two tabs save the same revision, export your current draft before reopening the project.
 

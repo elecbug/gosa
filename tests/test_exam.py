@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from exam_genor import ExamError, generate_exam
-from exam_genor.bank import read_bank, select_questions
+from gosa import ExamError, generate_exam
+from gosa.bank import read_bank, select_questions
 
 
 class ExamTests(unittest.TestCase):

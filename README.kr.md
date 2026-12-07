@@ -1,4 +1,4 @@
-# exam-genor
+# GOSA
 
 [English](README.md)
 
@@ -6,7 +6,7 @@
 
 ## 빠른 시작
 
-저장소 루트에서 웹 편집기를 시작합니다.
+기존 설치를 업데이트할 때는 먼저 [기존 저장소 연결 방법](docs/deployment.kr.md#서비스-시작)을 확인하세요. 새로 설치할 때는 저장소 루트에서 웹 편집기를 시작합니다.
 
 ```sh
 docker compose up --build -d
@@ -18,7 +18,7 @@ docker compose up --build -d
 
 ```sh
 python -m pip install .
-exam-genor examples/science.meta.json examples/science.questions.jsonl -o build/science.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl -o build/science.pdf
 ```
 
 ## 문서

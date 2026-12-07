@@ -8,7 +8,7 @@ from pathlib import Path, PureWindowsPath
 
 
 class ExamError(ValueError):
-    """An input or output that the exam generator cannot use."""
+    """An input or output that GOSA cannot use."""
 
 
 def _object(source, location):

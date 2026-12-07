@@ -8,7 +8,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from exam_genor import ExamError, generate_exam
+from gosa import ExamError, generate_exam
 
 
 class FigureTests(unittest.TestCase):
@@ -60,7 +60,7 @@ class FigureTests(unittest.TestCase):
         self.write_bank({"prompt": "Look.", "figures": [self.name]},
                         {"prompt": "Unused.", "figures": ["missing.jpg"]})
         pages = self.root / "pages"
-        subprocess.run([sys.executable, "-m", "exam_genor", str(self.meta), str(self.bank),
+        subprocess.run([sys.executable, "-m", "gosa", str(self.meta), str(self.bank),
                         "--figures", str(self.figures), "--range", "1", "--format", "png",
                         "--dpi", "72", "-o", str(pages)], check=True, capture_output=True)
         pictured, = pages.iterdir()

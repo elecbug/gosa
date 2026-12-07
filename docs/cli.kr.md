@@ -8,15 +8,15 @@ Python 3.10 이상을 사용합니다. 저장소 루트에서 가상 환경을 �
 
 ```sh
 python -m pip install .
-exam-genor examples/science.meta.json examples/science.questions.jsonl -o build/science.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl -o build/science.pdf
 ```
 
-`build/science.pdf`를 열어 인쇄합니다. `python -m exam_genor`로도 실행할 수 있습니다. 패키지에 조판 엔진이 포함되어 있습니다. 한글을 인쇄할 때는 Noto Sans CJK KR, Noto Serif CJK KR 등 한글을 지원하는 시스템 글꼴을 설치하세요.
+`build/science.pdf`를 열어 인쇄합니다. `python -m gosa`로도 실행할 수 있습니다. 패키지에 조판 엔진이 포함되어 있습니다. 한글을 인쇄할 때는 Noto Sans CJK KR, Noto Serif CJK KR 등 한글을 지원하는 시스템 글꼴을 설치하세요.
 
 ## 시험지·정답지·답안지 세트 생성
 
 ```sh
-exam-genor examples/assessment.meta.json examples/assessment.questions.jsonl --figures examples/figures \
+gosa examples/assessment.meta.json examples/assessment.questions.jsonl --figures examples/figures \
   --blueprint examples/assessment.blueprint.json --seed 17 --document bundle -o build/assessment
 ```
 
@@ -28,13 +28,13 @@ exam-genor examples/assessment.meta.json examples/assessment.questions.jsonl --f
 
 ```sh
 # Include positions 2 through 5 and position 8.
-exam-genor examples/science.meta.json examples/science.questions.jsonl --range 2-5,8 -o build/review.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl --range 2-5,8 -o build/review.pdf
 
 # Draw four questions and reproduce their order with the same seed.
-exam-genor examples/science.meta.json examples/science.questions.jsonl --random 4 --seed 17 -o build/quiz.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl --random 4 --seed 17 -o build/quiz.pdf
 
 # Export the whole paper as 200 DPI images.
-exam-genor examples/science.meta.json examples/science.questions.jsonl --all --format png --dpi 200 -o build/pages
+gosa examples/science.meta.json examples/science.questions.jsonl --all --format png --dpi 200 -o build/pages
 ```
 
 기본값인 `--all`은 문제은행 전체를 사용합니다. 범위는 빈 줄을 제외한 문항을 1번부터 세고 양 끝을 포함합니다. 겹치는 범위는 한 번만 사용하며 은행 순서를 유지합니다. 무작위 추출은 중복 없이 뽑은 순서대로 인쇄합니다. 같은 문제은행, 시드와 Python 버전으로 추출 순서를 재현할 수 있습니다. 인쇄 번호는 1부터 시작합니다.
@@ -56,7 +56,7 @@ UTF-8 JSON 조건표의 `quotas` 배열에 규칙별 `count`와 `match`를 지�
 ```
 
 ```sh
-exam-genor examples/assessment.meta.json examples/assessment.questions.jsonl --figures examples/figures \
+gosa examples/assessment.meta.json examples/assessment.questions.jsonl --figures examples/figures \
   --blueprint examples/assessment.blueprint.json --seed 17 --check
 ```
 
@@ -64,11 +64,11 @@ exam-genor examples/assessment.meta.json examples/assessment.questions.jsonl --f
 
 ## 유형별 시험지와 재출력
 
-아래 명령은 저장소 루트에서 실행합니다. A형은 추출 순서를 유지하고 이후 유형은 영역 내 문항 묶음과 각 문항·소문항의 고정되지 않은 선지를 섞습니다. 공통 지문 내부 순서는 문제은행을 따릅니다. `--keep-choice-order`와 `--keep-question-order`로 각각 순서를 유지할 수 있습니다. 가능한 배열이 하나면 여러 유형의 순서가 같을 수 있습니다.
+아래 명령은 저장소 루트에서 실행합니다. A형은 추출한 문항 순서를 유지하고 이후 유형은 각 영역 안에서 문항 묶음을 섞습니다. 공통 지문에 속한 문항은 문제은행의 순서대로 함께 이동합니다. 모든 유형의 문항 순서를 같게 하려면 `--keep-question-order`를 사용합니다. 가능한 배열보다 유형이 많으면 같은 순서가 반복될 수 있습니다. 문항과 소문항의 선지는 항상 입력 순서대로 인쇄되므로 ‘정답 4’ 같은 해설도 모든 유형에 그대로 적용됩니다.
 
 ```sh
-exam-genor examples/forms.meta.json examples/forms.questions.jsonl --figures examples/figures --forms 3 --seed 17 --document bundle -o build/forms
-exam-genor examples/forms.meta.json examples/forms.questions.jsonl --figures examples/figures --manifest build/forms/B/form.manifest.json --document bundle -o build/reprint-B
+gosa examples/forms.meta.json examples/forms.questions.jsonl --figures examples/figures --forms 3 --seed 17 --document bundle -o build/forms
+gosa examples/forms.meta.json examples/forms.questions.jsonl --figures examples/figures --manifest build/forms/B/form.manifest.json --document bundle -o build/reprint-B
 ```
 
 `--forms N`은 A부터 최대 26개 유형을 생성합니다. 각 디렉터리에는 요청한 문서와 `form.manifest.json`이 들어 있습니다. 순서 파일은 문항 위치와 ID, 소문항을 포함한 선지 ID 순서를 기록합니다. `--manifest`는 원본 문제은행의 해시를 확인한 뒤 이 순서를 사용합니다. 재출력할 때 다른 추출 옵션이나 시드는 생략합니다. 같은 조판 결과가 필요하면 메타데이터, 스타일, 그림, 글꼴도 보관하세요.

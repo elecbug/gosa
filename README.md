@@ -1,4 +1,4 @@
-# exam-genor
+# GOSA
 
 [Korean](README.kr.md)
 
@@ -6,7 +6,7 @@ Generate printable A4 exams, teacher keys and student answer sheets from JSON me
 
 ## Quick start
 
-Start the web editor from the repository root.
+For an existing installation, follow the [storage upgrade instructions](docs/deployment.md#start-the-service) first. For a new installation, start the web editor from the repository root.
 
 ```sh
 docker compose up --build -d
@@ -18,7 +18,7 @@ For the command line, use Python 3.10 or later.
 
 ```sh
 python -m pip install .
-exam-genor examples/science.meta.json examples/science.questions.jsonl -o build/science.pdf
+gosa examples/science.meta.json examples/science.questions.jsonl -o build/science.pdf
 ```
 
 ## Documentation

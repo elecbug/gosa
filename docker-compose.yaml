@@ -1,3 +1,5 @@
+name: gosa
+
 services:
   web:
     build: .
@@ -8,7 +10,9 @@ services:
     volumes:
       - workspace:/data
     environment:
-      EXAM_COOKIE_SECURE: "${EXAM_COOKIE_SECURE:-0}"
+      GOSA_INVITE_CODE: "${GOSA_INVITE_CODE:-}"
+      GOSA_MAX_IMAGES_PER_PROJECT: "${GOSA_MAX_IMAGES_PER_PROJECT:-0}"
+      GOSA_COOKIE_SECURE: "${GOSA_COOKIE_SECURE:-${EXAM_COOKIE_SECURE:-0}}"
     init: true
     restart: unless-stopped
     security_opt:
