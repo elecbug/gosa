@@ -53,6 +53,13 @@ def _score_draw(bank, pools, quotas, target, rng, mandatory):
     raise ExamError(impossible)
 
 
+def quota_includes_all(rule):
+    if not isinstance(rule, dict):
+        return False
+    count = rule.get("count")
+    return count is None or (type(count) is int and count == 0) or (isinstance(count, str) and not count.strip())
+
+
 def _draw_quotas(bank, quotas, rng, target=None):
     if not isinstance(quotas, list) or not quotas:
         raise ExamError("quotas must be a nonempty array")
@@ -61,9 +68,7 @@ def _draw_quotas(bank, quotas, rng, target=None):
     for i, rule in enumerate(quotas, 1):
         if not isinstance(rule, dict) or rule.keys() - {"count", "match"}:
             raise ExamError(f"quota {i}: expected optional count and match fields")
-        count = rule.get("count")
-        if count is None or (isinstance(count, str) and not count.strip()):
-            count = 0
+        count = 0 if quota_includes_all(rule) else rule["count"]
         match = rule.get("match", {})
         if type(count) is not int or count < 0:
             raise ExamError(f"quota {i}: count must be a nonnegative integer or blank")

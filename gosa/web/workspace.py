@@ -17,6 +17,7 @@ from flask import abort, current_app, jsonify, send_file
 from werkzeug.exceptions import BadRequest, UnprocessableEntity
 
 from .i18n import t
+from ..assembly import quota_includes_all
 from ..bank import ExamError
 from ..style import resolve_style
 
@@ -42,8 +43,6 @@ def render_message(stderr):
         return t("Check that the manifest matches the original question bank.")
     if detail.startswith("no selection satisfies"):
         return t("No selection satisfies both the question count and the target score.")
-    if detail == "conflicting expected point totals":
-        return t("The two saved totals differ. Choose a score source in Selection.")
     if detail.startswith(("quota ", "quotas ")):
         return t("Check the quotas and the number of matching questions.")
     question = re.match(r"exam\.questions\.jsonl:(\d+): (.*)", detail)
@@ -74,6 +73,19 @@ def render_message(stderr):
     if "passage_id" in detail:
         return t("Check the shared passage ID referenced by the question.")
     return t("Check the questions and output settings.")
+
+
+def _normalize_target(selection):
+    settings = selection["settings"]
+    source = settings.pop("score_source", None)
+    saved = selection["blueprint"].pop("total_points", None)
+    total = settings.get("total_points")
+    if source == "blueprint" or (source is None and "total_points" not in settings):
+        total = saved
+    if source == "none" or total is None or (isinstance(total, str) and not total.strip()):
+        settings.pop("total_points", None)
+    else:
+        settings["total_points"] = total
 
 
 def project_data(data):
@@ -112,6 +124,9 @@ def project_data(data):
             base64.b64decode(encoded, validate=True)
         except (ValueError, binascii.Error):
             abort(400, t("{name} is not a valid Base64 image.", name=name))
+    _normalize_target(data)
+    for preset in presets:
+        _normalize_target(preset)
     return data
 
 
@@ -187,19 +202,10 @@ def _render(data, action, deadline, warning=None):
             document = "exam"
     blueprint = data["blueprint"]
     total = None
-    if mode != "manifest":
-        source = settings.get("score_source")
-        if source not in (None, "none", "settings", "blueprint"):
-            abort(400, t("Choose a score source in Selection."))
-        if source in (None, "settings"):
-            if source == "settings" and settings.get("total_points") is None:
-                abort(400, t("Enter the target score in Selection."))
-            total = numeric(settings, "total_points", 0, 2**31 - 1)
-        if mode == "blueprint":
-            if source in ("none", "settings"):
-                blueprint = {key: value for key, value in blueprint.items() if key != "total_points"}
-            elif source == "blueprint" and blueprint.get("total_points") is None:
-                abort(400, t("Enter the blueprint total in Selection."))
+    quotas = blueprint.get("quotas")
+    all_matches = mode == "blueprint" and isinstance(quotas, list) and any(map(quota_includes_all, quotas))
+    if mode != "manifest" and not all_matches:
+        total = numeric(settings, "total_points", 0, 2**31 - 1)
     with TemporaryDirectory(prefix="exam-web-") as tmp:
         root = Path(tmp)
         for suffix, value in (("meta", data["metadata"]), ("style", data["style"]), ("blueprint", blueprint)):

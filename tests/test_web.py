@@ -295,16 +295,13 @@ class WebTests(unittest.TestCase):
         self.sample["settings"]["range"] = "100"
         self.assertEqual(self.post("render/download", data).status_code, 422)
 
-    def test_score_source_applies_only_the_active_total(self):
+    def test_target_score_migration_and_all_matches(self):
         self.register("Writer")
-        self.client.put("/api/preferences/language", json={"language": "en"}, headers=self.headers)
         self.sample["questions"] = [{"prompt": "One", "points": 1}, {"prompt": "Two", "points": 2}]
         plan = self.sample["blueprint"] = {"quotas": [{"count": 1}], "total_points": 2}
         settings = self.sample["settings"] = {"mode": "blueprint", "total_points": 1}
         payload = {"project": self.sample}
-        conflict = self.post("render/check", payload)
-        self.assertEqual(conflict.status_code, 422)
-        self.assertIn("Choose a score source", conflict.json["error"])
+        self.assertEqual(self.post("render/check", payload).json["points"], 1)
         for source, points in [("settings", 1), ("blueprint", 2)]:
             settings["score_source"] = source
             response = self.post("render/check", payload)
@@ -312,17 +309,30 @@ class WebTests(unittest.TestCase):
         plan["total_points"] = settings["total_points"] = 99
         settings.update(score_source="none", dpi=-1)
         self.assertIsNone(self.post("render/preview", payload).json["warning"])
-        self.assertTrue(self.post("render/download", payload).data.startswith(b"%PDF"))
-        settings.update(mode="all", score_source="blueprint")
-        self.assertEqual(self.post("render/check", payload).json["points"], 3)
-        settings.update(mode="blueprint", score_source="settings")
-        del settings["total_points"]
-        self.assertIn("Enter the target score", self.post("render/check", payload).json["error"])
-        settings["score_source"] = "blueprint"
         del plan["total_points"]
-        self.assertIn("Enter the blueprint total", self.post("render/check", payload).json["error"])
-        self.sample["questions"][0]["points"] = plan["total_points"] = 0
-        self.assertEqual(self.post("render/check", payload).json["points"], 0)
+        del settings["score_source"]
+        self.assertEqual(self.post("render/check", payload).status_code, 422)
+        plan["quotas"] = [{"count": 1, "match": {"points": 2}}]
+        for blank in ({}, {"count": 0}, {"count": ""}, {"count": None}):
+            plan["quotas"] = [plan["quotas"][0], {**blank, "match": {"points": 1}}]
+            with self.subTest(rule=blank):
+                self.assertEqual(self.post("render/check", payload).json["points"], 3)
+        self.assertIsNone(self.post("render/preview", payload).json["warning"])
+        self.assertTrue(self.post("render/download", payload).data.startswith(b"%PDF"))
+        plan["quotas"][1]["count"] = 1
+        self.assertEqual(self.post("render/check", payload).status_code, 422)
+        for blank in (None, "", " "):
+            settings["total_points"] = blank
+            self.assertEqual(self.post("render/check", payload).json["points"], 3)
+        settings["total_points"] = 0
+        self.assertEqual(self.post("render/check", payload).status_code, 422)
+        self.sample["selection_presets"] = [{"name": "Old", "settings": {"score_source": "blueprint"},
+                                             "blueprint": {"quotas": [{}], "total_points": 0}}]
+        created = self.post("projects", payload)
+        stored = self.client.get("/api/projects/" + created.json["id"]).json["project"]
+        preset, = stored["selection_presets"]
+        self.assertEqual(preset["settings"], {"total_points": 0})
+        self.assertEqual(preset["blueprint"], {"quotas": [{}]})
 
     def test_ui_language_is_request_scoped_and_preserves_project_titles(self):
         other = self.app.test_client()

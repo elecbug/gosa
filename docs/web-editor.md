@@ -29,7 +29,7 @@ For **By quota**, open **Unit** or **Difficulty** in each quota and check the va
 
 Under **Quota size**, choose **All matches** to include an entire unit or **Fixed count** to enter the **Question count**. A blank count or `0` also selects all matches. When quotas overlap, each question appears once.
 
-Under **Score source**, choose **No target** to accept the selected questions’ total, or **Set for this exam** to enter a **Target score**. In quota mode, **Use blueprint total** lets you enter or reuse the total stored with the blueprint. Switching sources preserves both values and applies only the selected one. If an older project contains two different totals, select the source to use before generating the exam.
+Leave **Target score** blank to accept any total, or enter a number to require that exact score, including zero. In **By quota** mode, the field is in **Selection blueprint**. Choosing **All matches** for any quota turns off the target for the entire draw. Switching every quota back to **Fixed count** restores the value you entered.
 
 At the bottom of **Selection**, enter a **Selection name** under **Saved selections** and choose **Save current settings**. Each entry stores this project's selection and output settings together with its quota blueprint or selected manifest. Choose **Apply** to restore a copy. To update an entry, save again with the same name and confirm. Saving or deleting an entry also saves the current project to your account. Exporting the full project includes the list.
 
@@ -50,7 +50,7 @@ For a blank paper, use an empty bank with **All questions**. If assembly fails, 
 | Selection blueprint | `<title>.blueprint.json` |
 | Output settings | `<title>.settings.json` |
 
-A full project contains the metadata, questions, stylesheet, blueprint, output settings, saved selections and Base64-encoded images. When exporting individual files, the output settings store the score source and exam target, and the blueprint stores its own total.
+A full project contains the metadata, questions, stylesheet, blueprint, output settings, saved selections and Base64-encoded images. Importing a standalone blueprint opens quota mode and fills **Target score** from the file. A file without a total leaves the field blank. Exporting a standalone blueprint includes the current target only while it applies. Older projects and saved selections keep their previously chosen target. If both totals were saved without a choice, the value in the output settings takes precedence.
 
 ## Projects and style templates
 

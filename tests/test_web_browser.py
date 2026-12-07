@@ -379,7 +379,7 @@ class BrowserTests(unittest.TestCase):
             page.locator("#raw-mode").click()
             self.assertNotIn("work_space_mm", json.loads(page.locator("#raw-text").input_value())[1])
 
-    def test_score_source_and_dependent_fields_follow_selected_modes(self):
+    def test_single_target_follows_quota_size_and_selection_mode(self):
         from playwright.sync_api import expect
 
         with workspace_page(locale="en-US") as page:
@@ -387,39 +387,56 @@ class BrowserTests(unittest.TestCase):
             source = page.get_by_label("Score source", exact=True)
             target = page.get_by_label("Target score", exact=True)
             blueprint = page.get_by_label("Blueprint total points", exact=True)
-            expect(source).to_have_value("none")
-            expect(target).to_be_hidden()
+            expect(source).to_have_count(0)
+            expect(blueprint).to_have_count(0)
+            expect(target).to_be_visible()
+            expect(target).to_have_value("")
             page.locator("#raw-mode").click()
             raw = page.locator("#raw-text")
             data = json.loads(raw.input_value())
-            data["settings"].update(mode="blueprint", total_points=8)
+            data["settings"].update(mode="blueprint", score_source="blueprint", total_points=8)
             data["blueprint"]["total_points"] = 5
             raw.fill(json.dumps(data))
+            page.get_by_role("button", name="Apply JSON").click()
+            normalized = json.loads(raw.input_value())
+            self.assertNotIn("score_source", normalized["settings"])
+            self.assertEqual(normalized["settings"]["total_points"], 5)
+            self.assertNotIn("total_points", normalized["blueprint"])
             page.locator("#form-mode").click()
-            expect(source).to_have_value("")
-            source.select_option("blueprint")
-            expect(blueprint).to_have_value("5")
-            expect(target).to_be_hidden()
-            blueprint.fill("6")
-            source.select_option("settings")
-            expect(target).to_have_value("8")
-            expect(blueprint).to_be_hidden()
-            source.select_option("none")
+            quotas = page.locator(".panel").filter(has=page.get_by_role("heading", name="Selection blueprint"))
+            expect(quotas.get_by_label("Target score")).to_have_value("5")
+            target.fill("6")
+            page.get_by_role("button", name="Add quota").click()
+            size = quotas.get_by_label("Quota size").last
+            size.select_option("all")
+            expect(target).to_be_disabled()
+            expect(target).to_have_value("")
             page.locator("#save").click()
             expect(page.locator("#save-state")).to_have_text("Saved")
             page.reload()
             page.get_by_role("navigation").get_by_role("button", name="Selection").click()
-            expect(source).to_have_value("none")
-            source.select_option("blueprint")
-            expect(blueprint).to_have_value("6")
+            expect(target).to_be_disabled()
+            size.select_option("fixed")
+            expect(target).to_be_enabled()
+            expect(target).to_have_value("6")
+            count = quotas.get_by_label("Question count").last
+            count.fill("0")
+            expect(target).to_be_disabled()
+            count.press("Tab")
+            size.select_option("fixed")
+            target.fill("")
+            page.locator("#raw-mode").click()
+            selection = json.loads(raw.input_value())
+            self.assertNotIn("total_points", selection["settings"])
+            self.assertNotIn("score_source", selection["settings"])
+            self.assertNotIn("total_points", selection["blueprint"])
+            page.locator("#form-mode").click()
             mode = page.get_by_label("Question selection", exact=True)
             mode.select_option("random")
-            expect(source).to_have_value("none")
-            expect(source.locator("option[value=blueprint]")).to_have_count(0)
-            mode.select_option("blueprint")
-            expect(source).to_have_value("blueprint")
+            expect(target).to_be_enabled()
+            expect(target).to_have_value("")
             mode.select_option("manifest")
-            expect(source).to_be_hidden()
+            expect(target).to_be_hidden()
             fmt = page.locator("#editor").get_by_label("File format", exact=True)
             dpi = page.locator("#editor").get_by_label("PNG resolution (DPI)", exact=True)
             expect(dpi).to_be_hidden()
@@ -432,6 +449,41 @@ class BrowserTests(unittest.TestCase):
             page.locator("#close-modal").click()
             fmt.select_option("png")
             expect(dpi).to_have_value("96")
+
+    def test_standalone_blueprint_round_trips_the_effective_target(self):
+        from playwright.sync_api import expect
+
+        with workspace_page(locale="en-US") as page:
+            modal = page.locator("#modal")
+            target = page.get_by_label("Target score", exact=True)
+
+            def import_plan(plan):
+                page.locator("#import").click()
+                modal.get_by_label("File type").select_option("blueprint")
+                modal.locator('input[type="file"]').set_input_files({
+                    "name": "quiz.blueprint.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
+                modal.get_by_role("button", name="Import", exact=True).click()
+                expect(modal).to_be_hidden()
+
+            def export_plan():
+                page.locator("#export").click()
+                modal.get_by_label("File type").select_option("blueprint")
+                with page.expect_download() as download:
+                    modal.get_by_role("button", name="Download", exact=True).click()
+                return json.loads(download.value.path().read_bytes())
+
+            import_plan({"quotas": [{"count": 2}], "total_points": 100})
+            expect(page.get_by_label("Question selection")).to_have_value("blueprint")
+            expect(target).to_have_value("100")
+            target.fill("0")
+            self.assertEqual(export_plan()["total_points"], 0)
+            page.get_by_label("Quota size").select_option("all")
+            self.assertNotIn("total_points", export_plan())
+            page.get_by_label("Quota size").select_option("fixed")
+            expect(target).to_have_value("0")
+            import_plan({"quotas": [{"count": 1}]})
+            expect(target).to_have_value("")
+            self.assertNotIn("total_points", export_plan())
 
     def test_quota_filters_use_project_values_and_print_options_are_independent(self):
         from playwright.sync_api import expect

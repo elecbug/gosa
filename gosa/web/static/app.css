@@ -502,6 +502,11 @@ input::placeholder,
 textarea::placeholder {
   color: #768279;
 }
+#editor[data-tab="selection"] input:disabled {
+  background: #f1f4ef;
+  border-color: var(--border);
+  cursor: not-allowed;
+}
 textarea {
   resize: vertical;
 }

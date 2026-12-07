@@ -1,7 +1,7 @@
 import { api as request, sessionChanges } from "./api.js";
 import { t, setLanguage } from "./i18n.js";
 import { el, btn, field, fields, heading, panel, icons, icon, saveFile } from "./ui.js";
-import { tabs, drawForm, outputFields, docNames } from "./forms.js";
+import { tabs, drawForm, outputFields, docNames, hasAllMatchesQuota } from "./forms.js";
 
 const $ = (id) => document.getElementById(id);
 let project,
@@ -92,6 +92,16 @@ function checkImageCount(count) {
   if (maxImagesPerProject > 0 && count > maxImagesPerProject)
     throw Error(t("The number of images in a project cannot exceed {limit}.", { limit: maxImagesPerProject }));
 }
+function normalizeTarget({ settings, blueprint }) {
+  const source = settings.score_source;
+  let total = settings.total_points;
+  if (source === "blueprint" || (source == null && !Object.hasOwn(settings, "total_points"))) total = blueprint.total_points;
+  if (source === "none" || total == null || (typeof total === "string" && !total.trim())) delete settings.total_points;
+  else settings.total_points = total;
+  delete settings.score_source;
+  delete blueprint.total_points;
+}
+
 function shape(p) {
   if (
     !p ||
@@ -113,6 +123,8 @@ function shape(p) {
   }
   if (p.metadata.title != null && typeof p.metadata.title !== "string")
     throw Error(t("The exam title must be a string."));
+  normalizeTarget(p);
+  for (const preset of p.selection_presets ?? []) normalizeTarget(preset);
   return p;
 }
 function baseName() {
@@ -263,7 +275,10 @@ function draw() {
         btn(
           t("Apply JSON"),
           () => {
-            if (commitRaw()) note(t("JSON applied."));
+            if (commitRaw()) {
+              if (tab === "selection") area.value = JSON.stringify(rawValue(), null, 2);
+              note(t("JSON applied."));
+            }
           },
           "check",
         ),
@@ -795,7 +810,15 @@ function transfer(importing) {
           dirty = true;
           updateHeader();
         } else {
-          project = shape({ ...project, [key]: data });
+          const next = { ...project, [key]: data };
+          if (key === "blueprint") {
+            next.settings = { ...project.settings, mode: "blueprint" };
+            delete next.settings.total_points;
+          } else if (key === "settings" && data?.score_source === "blueprint") {
+            // Standalone legacy settings refer to the previously imported blueprint's total.
+            next.blueprint = { ...project.blueprint, total_points: project.settings.total_points };
+          }
+          project = shape(next);
           tab = key === "blueprint" || key === "settings" ? "selection" : key;
           index = 0;
           buildNav();
@@ -805,14 +828,13 @@ function transfer(importing) {
         modal.close();
         note(t("Import complete."));
       } else {
+        let data = key === "project" ? project : project[key];
+        if (key === "blueprint" && project.settings.total_points != null && !hasAllMatchesQuota(data))
+          data = { ...data, total_points: project.settings.total_points };
         const text =
           key === "questions"
-            ? project.questions.map((q) => JSON.stringify(q)).join("\n")
-            : JSON.stringify(
-                key === "project" ? project : project[key],
-                null,
-                2,
-              );
+            ? data.map((q) => JSON.stringify(q)).join("\n")
+            : JSON.stringify(data, null, 2);
         saveFile(
           new Blob([text + "\n"], {
             type:

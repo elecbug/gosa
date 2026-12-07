@@ -1168,51 +1168,29 @@ function quotaFilter(c, match, key, label, counts) {
   return el("div", { class: "field" }, el("span", {}, label), picker);
 }
 
-function scoreFields(c) {
-  const { settings, blueprint } = c.p;
-  const byQuota = settings.mode === "blueprint";
-  const choices = [["none", t("No target")], ["settings", t("Set for this exam")]];
-  if (byQuota) choices.push(["blueprint", t("Use blueprint total")]);
-  let source = settings.score_source;
-  if (source == null) {
-    source = settings.total_points == null ? "none" : "settings";
-    if (byQuota && Object.hasOwn(blueprint, "total_points")) {
-      source = settings.total_points != null && settings.total_points !== blueprint.total_points
-        ? "" : "blueprint";
-    }
-  } else if (!byQuota && source === "blueprint") {
-    source = "none";
-  }
-  if (!choices.some(([key]) => key === source)) {
-    source = "";
-    choices.unshift(["", t("Choose a source")]);
-  }
-  const selector = field(t("Score source"), source, (v) => {
-    if (v) mutate(c, () => (settings.score_source = v));
-  }, { choices });
-  if (source !== "settings" && source !== "blueprint") return [selector];
-  const owner = source === "settings" ? settings : blueprint;
-  const label = source === "settings" ? t("Target score") : t("Blueprint total points");
-  return [selector, field(label, owner.total_points, (v) => {
-    settings.score_source = source;
-    assign(owner, "total_points", v);
-    c.touch();
-  }, numeric)];
+function takesAllMatches(rule) {
+  return rule != null && typeof rule === "object" && !Array.isArray(rule) && (rule.count == null || rule.count === 0 ||
+    (typeof rule.count === "string" && rule.count.trim() === ""));
 }
 
-function quotaCountFields(c, rule) {
-  const all = () => rule.count == null || rule.count === 0 || String(rule.count).trim() === "";
+export function hasAllMatchesQuota(blueprint) {
+  return Array.isArray(blueprint.quotas) && blueprint.quotas.some(takesAllMatches);
+}
+
+function quotaCountFields(c, rule, syncTarget) {
   const number = valueField(c, rule, "count", t("Question count"), numeric);
   const input = number.querySelector("input");
-  const selector = field(t("Quota size"), all() ? "all" : "fixed", (v) => {
+  const selector = field(t("Quota size"), takesAllMatches(rule) ? "all" : "fixed", (v) => {
     assign(rule, "count", v === "all" ? null : 1);
     number.hidden = v === "all";
     input.value = rule.count ?? "";
+    syncTarget();
     c.touch();
   }, { choices: [["all", t("All matches")], ["fixed", t("Fixed count")]] });
-  number.hidden = all();
+  number.hidden = takesAllMatches(rule);
+  input.addEventListener("input", syncTarget);
   input.addEventListener("change", () => {
-    if (all()) {
+    if (takesAllMatches(rule)) {
       selector.querySelector("select").value = "all";
       number.hidden = true;
     }
@@ -1288,8 +1266,9 @@ function selectionForm(c) {
   if (mode === "manifest") {
     form.push(manifestField(c));
   } else {
+    if (mode !== "blueprint")
+      form.push(valueField(c, s, "total_points", t("Target score"), { ...numeric, placeholder: t("No limit") }));
     form.push(
-      el("div", { class: "fields wide" }, ...scoreFields(c)),
       field(
         t("Exam forms"),
         String(s.forms ?? ""),
@@ -1325,6 +1304,14 @@ function selectionForm(c) {
   if (mode === "blueprint") {
     const units = quotaValueCounts(c.p.questions, "unit");
     const difficulties = quotaValueCounts(c.p.questions, "difficulty");
+    const target = valueField(c, s, "total_points", t("Target score"), numeric);
+    const input = target.querySelector("input");
+    function syncTarget() {
+      input.disabled = hasAllMatchesQuota(plan);
+      input.value = input.disabled ? "" : s.total_points ?? "";
+      input.placeholder = input.disabled ? t("Off for all matches") : t("No limit");
+    }
+    syncTarget();
     out.push(
       panel(
         heading(t("Selection blueprint")),
@@ -1340,7 +1327,7 @@ function selectionForm(c) {
               moves(c, quotas, i),
             ),
             fields(
-              el("div", { class: "fields quota-size wide" }, ...quotaCountFields(c, rule)),
+              el("div", { class: "fields quota-size wide" }, ...quotaCountFields(c, rule, syncTarget)),
               field(
                 t("Type"),
                 match.type ?? "",
@@ -1375,6 +1362,7 @@ function selectionForm(c) {
             }),
           "plus",
         ),
+        target,
       ),
     );
   }
