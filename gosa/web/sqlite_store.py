@@ -5,10 +5,10 @@ import sqlite3
 import time
 from pathlib import Path
 
-from flask import current_app, g
+from flask import abort, current_app, g
 
-from .i18n import KOREAN
-from .store import duplicate, missing, stale
+from .i18n import KOREAN, t
+from .store import duplicate, invite_attempt_state, missing, stale
 
 
 def db():
@@ -80,10 +80,24 @@ def logout(token):
 
 def count_attempt(address, now):
     with db() as con:
-        con.execute("DELETE FROM attempts WHERE until<=?", (now,))
+        con.execute("DELETE FROM attempts WHERE until>0 AND until<=?", (now,))
         con.execute("INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(address) DO UPDATE SET count=count+1",
                     (address, now + 300))
         return con.execute("SELECT count FROM attempts WHERE address=?", (address,)).fetchone()[0]
+
+
+def invite_attempt(key, valid, now):
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT count,until FROM attempts WHERE address=?", (key,)).fetchone()
+        previous = tuple(row) if row else (0, 0)
+        count, until = invite_attempt_state(*previous, valid, now)
+        if (count, until) != previous:
+            if count:
+                con.execute("INSERT OR REPLACE INTO attempts(address,count,until) VALUES(?,?,?)", (key, count, until))
+            else:
+                con.execute("DELETE FROM attempts WHERE address=?", (key,))
+        return max(0, until - now)
 
 
 def create_user(login, username, password_hash):
@@ -99,13 +113,26 @@ def find_user(login):
     return db().execute("SELECT * FROM users WHERE login=?", (login,)).fetchone()
 
 
-def start_session(owner, token, previous, address, now, expires):
+def start_session(owner, token, previous, address, now, expires, password_hash):
     with db() as con:
         con.execute("DELETE FROM sessions WHERE expires<=? OR token=?", (now, previous))
+        if not con.execute("SELECT 1 FROM users WHERE id=? AND hash=?", (owner, password_hash)).fetchone():
+            abort(401, t("Check your username or password."))
         con.execute("INSERT INTO sessions VALUES(?,?,?)", (token, owner, expires))
         con.execute("DELETE FROM attempts WHERE address=?", (address,))
         pref = con.execute("SELECT language FROM language_preferences WHERE user_id=?", (owner,)).fetchone()
         return pref["language"] if pref else None
+
+
+def change_password(owner, previous_hash, new_hash, previous_token, token, now, expires):
+    with db() as con:
+        changed = con.execute("UPDATE users SET hash=? WHERE id=? AND hash=? AND EXISTS "
+                              "(SELECT 1 FROM sessions WHERE user_id=? AND token=? AND expires>?)",
+                              (new_hash, owner, previous_hash, owner, previous_token, now))
+        if not changed.rowcount:
+            abort(401, t("Sign in to continue."))
+        con.execute("DELETE FROM sessions WHERE user_id=?", (owner,))
+        con.execute("INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)", (token, owner, expires))
 
 
 def recent_project_id(owner):

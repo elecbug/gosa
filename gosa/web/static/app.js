@@ -465,6 +465,7 @@ function accountDialog() {
   showDialog(
     t("Account"),
     el("p", {}, account),
+    btn(t("Change password"), passwordDialog),
     btn(t("Sign out"), action(async () => {
       if (!mayLeave()) return;
       await api("auth/logout", "POST", {});
@@ -472,6 +473,36 @@ function accountDialog() {
       leaveEditor();
     }), "user"),
   );
+}
+function passwordDialog() {
+  const current = el("input", { type: "password", name: "current_password", autocomplete: "current-password",
+    required: true, maxLength: 256 });
+  const next = el("input", { type: "password", name: "new_password", autocomplete: "new-password",
+    required: true, minLength: 8, maxLength: 256 });
+  const confirm = el("input", { type: "password", autocomplete: "new-password", required: true, maxLength: 256 });
+  const submit = el("button", { type: "submit", class: "primary" }, t("Change password"));
+  const form = el("form", { class: "stack", method: "post" },
+    el("input", { name: "username", autocomplete: "username", value: account, hidden: true }),
+    el("label", { class: "field" }, el("span", {}, t("Current password")), current),
+    el("label", { class: "field" }, el("span", {}, t("New password (8–256 characters)")), next),
+    el("label", { class: "field" }, el("span", {}, t("Confirm new password")), confirm),
+    submit);
+  form.addEventListener("submit", action(async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    if (next.value !== confirm.value) throw Error(t("The new passwords do not match."));
+    submit.disabled = true;
+    try {
+      await api("account/password", "PUT", { current_password: current.value, new_password: next.value });
+      if (form.isConnected && modal.open) modal.close();
+      note(t("Password changed."));
+    } finally {
+      submit.disabled = false;
+    }
+  }));
+  showDialog(t("Change password"), form);
+  modal.addEventListener("close", () => form.reset(), { once: true });
+  current.focus();
 }
 async function save() {
   if (!commitRaw()) return;

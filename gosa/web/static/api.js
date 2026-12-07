@@ -26,6 +26,7 @@ export async function api(path, method = "GET", data, signal) {
         t("Request failed ({status}).", { status: response.status }),
     );
     error.status = response.status;
+    error.retryAfter = Number(response.headers.get("Retry-After"));
     throw error;
   }
   return response;

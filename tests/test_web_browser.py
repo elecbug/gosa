@@ -41,6 +41,48 @@ def workspace_page(locale="ko-KR", signed_in=True, **config):
 @unittest.skipUnless(os.environ.get("GOSA_BROWSER_BIN") and find_spec("playwright") and find_spec("flask"),
                      "browser integration requires Playwright and GOSA_BROWSER_BIN")
 class BrowserTests(unittest.TestCase):
+    def test_account_password_form_and_unsaved_draft(self):
+        from playwright.sync_api import expect
+
+        with workspace_page() as page:
+            title = page.get_by_label("시험지 제목", exact=True)
+            title.fill("작성 중인 시험지")
+            page.locator("#account").click()
+            modal = page.locator("#modal")
+            modal.get_by_role("button", name="비밀번호 변경").click()
+            modal.get_by_label("현재 비밀번호").fill("wrong-password")
+            modal.get_by_label("새 비밀번호 (8~256자)", exact=True).fill("new-test-password")
+            repeat = modal.get_by_label("새 비밀번호 확인", exact=True)
+            repeat.fill("different-password")
+            submit = modal.get_by_role("button", name="비밀번호 변경")
+            submit.click()
+            expect(modal.get_by_role("alert")).to_have_text("새 비밀번호가 일치하지 않습니다.")
+            repeat.fill("new-test-password")
+            submit.click()
+            expect(modal.get_by_role("alert")).to_have_text("현재 비밀번호를 확인하세요.")
+            modal.get_by_label("현재 비밀번호").fill("example-test-pass")
+            submit.click()
+            expect(modal).not_to_be_visible()
+            expect(title).to_have_value("작성 중인 시험지")
+            expect(page.locator("#notice")).to_have_text("비밀번호를 변경했습니다.")
+
+    def test_registration_form_reports_invite_lock(self):
+        from playwright.sync_api import expect
+
+        with workspace_page(locale="en-US", signed_in=False, INVITE_CODE="Ab0XYz19") as page:
+            page.get_by_role("link", name="Create an account").click()
+            page.get_by_label("Username").fill("NewWriter")
+            page.get_by_label("Password (at least 8 characters)").fill("example-test-pass")
+            page.get_by_label("Invitation code").fill("abcd0000")
+            submit = page.get_by_role("button", name="Create account and sign in")
+            for _ in range(5):
+                with page.expect_response("**/api/auth/register"):
+                    submit.click()
+            expect(submit).to_be_disabled()
+            expect(page.get_by_role("alert")).to_contain_text("60 seconds")
+            page.locator("#ui-language").select_option("ko")
+            expect(page.get_by_role("alert")).to_contain_text("초대코드를 5회")
+
     def test_home_reopens_last_visited_project(self):
         from playwright.sync_api import expect
 

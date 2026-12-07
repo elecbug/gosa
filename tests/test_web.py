@@ -5,6 +5,7 @@ import os
 import tempfile
 import unittest
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
@@ -44,9 +45,10 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'name="invite_code"', public.data)
         self.assertNotIn(code.encode(), public.data)
         self.assertNotIn(code.encode(), gated.get("/").data)
-        for extra in ({}, {"invite_code": ""}, {"invite_code": code.swapcase()}, {"invite_code": 12345678},
-                      {"invite_code": "가입코드"}):
+        for index, extra in enumerate(({}, {"invite_code": ""}, {"invite_code": code.swapcase()},
+                                       {"invite_code": 12345678}, {"invite_code": "가입코드"}), start=1):
             with self.subTest(extra=extra):
+                gated.environ_base["REMOTE_ADDR"] = f"192.0.2.{index}"
                 rejected = self.post("auth/register", {**credentials, **extra}, gated)
                 self.assertEqual(rejected.status_code, 403)
                 self.assertIsNone(gated.get_cookie("exam_session"))
@@ -55,6 +57,76 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.post("auth/login", credentials, gated).status_code, 200)
         self.assertNotIn(b'name="invite_code"', self.client.get("/?register").data)
         self.register("OpenRegistration")
+
+    def test_invite_lock_follows_ip_until_sixty_seconds_after_fifth_failure(self):
+        import time
+
+        self.register("ExistingWriter")
+        self.app.config["INVITE_CODE"] = "Ab0XYz19"
+        password = "example-test-pass"
+        credentials = {"username": "NewWriter", "password": password, "invite_code": "Ab0XYz19"}
+        start = int(time.time())
+        with patch("gosa.web.store.time") as clock:
+            for i in range(5):
+                clock.time.return_value = start + i * 10
+                browser = self.app.test_client()
+                rejected = self.post("auth/register", {**credentials, "invite_code": "wrong"}, browser)
+                self.assertEqual(rejected.status_code, 429 if i == 4 else 403)
+            self.assertEqual(rejected.headers["Retry-After"], "60")
+            self.assertEqual(self.post("auth/login", {"username": "ExistingWriter", "password": password}).status_code, 200)
+            clock.time.return_value = start + 99
+            locked = self.post("auth/register", credentials)
+            self.assertEqual((locked.status_code, locked.headers["Retry-After"]), (429, "1"))
+            other_ip = self.app.test_client()
+            other_ip.environ_base["REMOTE_ADDR"] = "192.0.2.2"
+            self.assertEqual(self.post("auth/register", {**credentials, "username": "OtherWriter"}, other_ip).status_code, 200)
+            clock.time.return_value = start + 100
+            self.assertEqual(self.post("auth/register", credentials).status_code, 200)
+            self.assertEqual(self.post("auth/register", {**credentials, "invite_code": "wrong"}).status_code, 403)
+
+    def test_password_change_keeps_current_browser_and_revokes_previous_sessions(self):
+        endpoint = "/api/account/password"
+        credentials = {"username": "Writer", "password": "example-test-pass"}
+        passwords = {"current_password": credentials["password"], "new_password": "my-new-password"}
+        self.assertEqual(self.client.put(endpoint, json=passwords, headers=self.headers).status_code, 401)
+        self.register("Writer")
+        first_cookie = self.client.get_cookie("exam_session").value
+        second = self.app.test_client()
+        self.assertEqual(self.post("auth/login", credentials, second).status_code, 200)
+        for override, status in (({"current_password": "wrong"}, 403), ({"new_password": ""}, 400),
+                                 ({"new_password": "x" * 257}, 400)):
+            result = self.client.put(endpoint, json={**passwords, **override}, headers=self.headers)
+            self.assertEqual(result.status_code, status)
+        self.assertEqual(second.get("/api/session").status_code, 200)
+        self.assertEqual(self.client.put(endpoint, json=passwords, headers=self.headers).status_code, 200)
+        self.assertNotEqual(first_cookie, self.client.get_cookie("exam_session").value)
+        self.assertEqual(self.client.get("/api/session").json["user"], "Writer")
+        self.assertEqual(second.get("/api/session").status_code, 401)
+        second.set_cookie("exam_session", first_cookie)
+        self.assertEqual(second.get("/api/session").status_code, 401)
+        self.assertEqual(self.post("auth/login", credentials, second).status_code, 401)
+        self.assertEqual(self.post("auth/login", {**credentials, "password": passwords["new_password"]}, second).status_code, 200)
+
+    def test_simultaneous_invite_failures_share_the_same_counter(self):
+        self.app.config["INVITE_CODE"] = "Ab0XYz19"
+        payload = {"username": "Writer", "password": "example-test-pass", "invite_code": "wrong"}
+
+        def attempt(_):
+            return self.post("auth/register", payload, self.app.test_client()).status_code
+
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            self.assertEqual(sorted(pool.map(attempt, range(5))), [403, 403, 403, 403, 429])
+
+    def test_client_address_uses_only_the_configured_cloud_run_proxy(self):
+        from gosa.web.store import client_address
+
+        for proxy, forwarded, expected in ((False, "192.0.2.20", "127.0.0.1"),
+                                           (True, "192.0.2.20, 2001:db8::1", "2001:db8::1"),
+                                           (True, "", "127.0.0.1")):
+            self.app.config["CLOUD_RUN_PROXY"] = proxy
+            with self.app.test_request_context(headers={"X-Forwarded-For": forwarded},
+                                               environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+                self.assertEqual(client_address(), expected)
 
     def test_editor_and_generation_require_an_active_session(self):
         def assert_locked():

@@ -20,6 +20,8 @@ Set `GOSA_MAX_IMAGES_PER_PROJECT` in the repository’s `.env` file to limit the
 
 ## Accounts and storage
 
+GOSA locks invitation-code registration for 60 seconds after five incorrect codes from the same IP. The Docker service uses the connection’s peer address. If you put it behind a reverse proxy, clients using that proxy can share the limit. On Cloud Run, GOSA uses the last IP address forwarded by its ingress proxy.
+
 To require an invitation for new accounts, set `GOSA_INVITE_CODE` in `.env` to eight characters from `A–Z`, `a–z` and `0–9`. Share the code with invitees exactly as written. The same code works for multiple registrations until you change it. Set `GOSA_INVITE_CODE=` for open registration. Run `docker compose up -d web` after changing the code. If you need a new `.env`, copy `.env.example` first.
 
 Accounts, password hashes, session token hashes, saved projects with their images, and account style templates share the SQLite database at `/data/workspace.sqlite3` inside the container. Compose mounts the named volume `workspace` at `/data`, so the data survives a container rebuild or `docker compose down`. With the default project name, locate the volume on the Docker host with the following command.

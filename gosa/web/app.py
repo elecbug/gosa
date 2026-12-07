@@ -24,6 +24,7 @@ def create_app(config=None):
         raise ValueError("GOSA_MAX_IMAGES_PER_PROJECT must be a nonnegative integer")
     app.config.from_mapping(DATABASE=str(data_dir / "workspace.sqlite3"), MAX_CONTENT_LENGTH=24 * 1024**2,
                             DB_BACKEND=os.environ.get("GOSA_DB_BACKEND", "sqlite"),
+                            CLOUD_RUN_PROXY=on_cloud_run,
                             CLOUD_PROJECT=os.environ.get("GOOGLE_CLOUD_PROJECT"),
                             FIRESTORE_DATABASE=os.environ.get("GOSA_FIRESTORE_DATABASE", "(default)"),
                             STORAGE_BUCKET=os.environ.get("GOSA_STORAGE_BUCKET"),

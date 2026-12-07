@@ -48,6 +48,10 @@ A full project contains the metadata, questions, stylesheet, blueprint, output s
 
 If the registration form shows **Invitation code**, enter the eight-character code from the administrator, including its original capitalization. Returning users sign in with their username and password.
 
+Five incorrect invitation codes from the same IP address pause registration for 60 seconds. Browsers on a shared network can share this limit. The sign-in page stays available during the wait.
+
+Select your username in the sidebar and choose **Change password**. Enter your current password and confirm the new password. Your browser stays signed in and other sessions must sign in again with the new password.
+
 The editor opens the Earth and Moon example when your account has no saved projects. Otherwise, it reopens the last saved project you opened, including on another device. A direct project link opens that project first. For older projects with no opening history, the editor uses the most recently saved one.
 
 Choose **Save** or press Ctrl+S (Command+S on macOS) while editing. Open a saved draft from **My projects**. If two tabs save the same revision, export your current draft before reopening the project.

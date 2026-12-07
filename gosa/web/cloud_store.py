@@ -13,7 +13,8 @@ from google.cloud import firestore, storage
 from werkzeug.exceptions import HTTPException
 from werkzeug.exceptions import NotFound as ItemNotFound
 
-from .store import digest, duplicate, missing, stale
+from .i18n import t
+from .store import digest, duplicate, invite_attempt_state, missing, stale
 
 
 def nocase(name):
@@ -43,7 +44,7 @@ class CloudStore:
         session = self.sessions.document(token).get().to_dict()
         if session and session["expires_at"].timestamp() > now:
             account = self.users.document(session["owner"]).get().to_dict()
-            if account:
+            if account and session.get("version", 0) == account.get("session_version", 0):
                 return {"id": session["owner"], "username": account["username"], "language": account["language"]}
         return None
 
@@ -67,6 +68,27 @@ class CloudStore:
 
         return increment(self.db.transaction())
 
+    def invite_attempt(self, key, valid, now):
+        ref = self.attempts.document(key)
+
+        @firestore.transactional
+        def record(tx):
+            row = ref.get(transaction=tx).to_dict() or {}
+            expiry = row.get("expires_at")
+            previous = (row.get("count", 0), int(expiry.timestamp()) if expiry else 0)
+            count, until = invite_attempt_state(*previous, valid, now)
+            if (count, until) != previous:
+                if count:
+                    data = {"count": count}
+                    if until:
+                        data["expires_at"] = datetime.fromtimestamp(until, timezone.utc)
+                    tx.set(ref, data)
+                else:
+                    tx.delete(ref)
+            return max(0, until - now)
+
+        return record(self.db.transaction())
+
     def create_user(self, login, username, password_hash):
         ref = self.users.document(digest(login))
         try:
@@ -80,13 +102,38 @@ class CloudStore:
         data = ref.get().to_dict()
         return dict(data, id=ref.id) if data else None
 
-    def start_session(self, owner, token, previous, address, now, expires):
-        batch = self.db.batch()
-        batch.delete(self.sessions.document(previous))
-        batch.create(self.sessions.document(token), {"owner": owner, "expires_at": datetime.fromtimestamp(expires, timezone.utc)})
-        batch.delete(self.attempts.document(digest(address)))
-        batch.commit()
-        return self.users.document(owner).get(field_paths=["language"]).get("language")
+    def start_session(self, owner, token, previous, address, now, expires, password_hash):
+        @firestore.transactional
+        def start(tx):
+            account = self.users.document(owner).get(transaction=tx).to_dict()
+            if not account or account["hash"] != password_hash:
+                abort(401, t("Check your username or password."))
+            tx.delete(self.sessions.document(previous))
+            tx.create(self.sessions.document(token), {"owner": owner, "version": account.get("session_version", 0),
+                                                     "expires_at": datetime.fromtimestamp(expires, timezone.utc)})
+            tx.delete(self.attempts.document(digest(address)))
+            return account["language"]
+
+        return start(self.db.transaction())
+
+    def change_password(self, owner, previous_hash, new_hash, previous_token, token, now, expires):
+        account_ref = self.users.document(owner)
+        old_session = self.sessions.document(previous_token)
+
+        @firestore.transactional
+        def change(tx):
+            account = account_ref.get(transaction=tx).to_dict()
+            session = old_session.get(transaction=tx).to_dict()
+            version = account.get("session_version", 0)
+            if (account["hash"] != previous_hash or not session or session["owner"] != owner
+                    or session.get("version", 0) != version or session["expires_at"].timestamp() <= now):
+                abort(401, t("Sign in to continue."))
+            tx.update(account_ref, {"hash": new_hash, "session_version": version + 1})
+            tx.delete(old_session)
+            tx.create(self.sessions.document(token), {"owner": owner, "version": version + 1,
+                                                     "expires_at": datetime.fromtimestamp(expires, timezone.utc)})
+
+        change(self.db.transaction())
 
     def recent_project_id(self, owner):
         projects = self.users.document(owner).collection("projects")
