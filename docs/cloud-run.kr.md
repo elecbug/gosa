@@ -1,0 +1,50 @@
+# Google Cloud Run 배포
+
+[처음으로](../README.kr.md) · [English](cloud-run.md)
+
+Google Cloud Shell에서 GOSA 저장소를 연 뒤 아래 명령을 실행하세요. 웹 편집기는 공개 HTTPS 주소로 제공됩니다. Firestore Native에는 계정, 세션, 언어 설정, 스타일 템플릿, 프로젝트 메타데이터를 저장합니다. 이미지가 들어 있는 전체 프로젝트 JSON은 비공개 Cloud Storage 버킷에 저장합니다. Cloud Run 컨테이너의 로컬 파일은 시험지 렌더링 중에만 사용합니다. [Cloud Run 소스 배포](https://docs.cloud.google.com/run/docs/deploying-source-code)
+
+## 프로젝트 준비
+
+결제가 연결된 Google Cloud 프로젝트를 선택하고 GOSA 전용 데이터베이스와 버킷을 사용하세요. 기본값은 서울 리전, 서비스명과 데이터베이스명 `gosa`, 버킷명 `PROJECT_ID-gosa-projects`입니다. 변경하려면 준비 단계 전에 `REGION`, `SERVICE`, `GOSA_FIRESTORE_DATABASE`, `GOSA_STORAGE_BUCKET`을 환경 변수로 지정하고 다음 배포에서도 같은 값을 사용하세요. 웹 인스턴스가 0개일 때도 Firestore, 버킷, 빌드 및 이미지 보관 비용이 발생할 수 있습니다.
+
+```bash
+export PROJECT_ID='your-google-cloud-project-id'
+export REGION=asia-northeast3
+./gosa-cloudrun.sh setup
+```
+
+API 활성화, Firestore·버킷 생성, 서비스 계정 생성, IAM 역할 부여가 가능한 관리자로 실행하세요. 준비 명령은 빌드 계정 `gosa-build`에 `roles/run.builder`를 부여합니다. 실행 계정 `gosa-run`에는 선택한 데이터베이스의 `roles/datastore.user`와 해당 버킷의 `roles/storage.objectUser`를 부여합니다. 선택한 버킷에는 균일한 액세스와 공개 액세스 차단을 적용하며, 기존 버킷을 지정해도 적용됩니다. 만료된 세션과 로그인 시도 기록에는 TTL을 설정합니다. 앱은 세션을 조회할 때마다 만료 시각을 확인합니다.
+
+배포자에게는 Cloud Run 소스 배포 권한, Service Usage Consumer 역할, 두 서비스 계정을 사용할 권한이 필요합니다. 공개 HTTPS 주소를 사용하려면 호출자 검사를 변경할 권한이 있어야 하며 조직 정책이 공개 접속을 허용해야 합니다. GOSA 데이터베이스는 브라우저에서 직접 접근할 수 없도록 설정하세요. 웹 서비스는 연결된 실행 계정으로 데이터에 접근합니다. [소스 배포 역할](https://docs.cloud.google.com/run/docs/deploying-source-code) · [공개 접속](https://docs.cloud.google.com/run/docs/authenticating/public)
+
+## 가입 설정과 배포
+
+초대 가입을 사용하려면 다음 명령을 실행하고 화면에 표시되지 않는 입력란에 8자리 코드를 입력하세요. 기존 코드를 계속 쓰려면 로컬 설치의 `GOSA_INVITE_CODE` 값을 입력합니다. 명령은 Secret Manager에 새 버전을 저장하고 실행 계정에 해당 시크릿의 읽기 권한을 준 뒤 `export GOSA_INVITE_SECRET=...` 명령을 출력합니다. 같은 셸에서 출력된 명령을 실행하세요. 코드를 교체할 때도 같은 절차를 따릅니다. [Cloud Run 시크릿](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+
+```bash
+./gosa-cloudrun.sh invite
+```
+
+자유 가입을 사용하려면 `export GOSA_INVITE_SECRET=''`로 지정하세요. 프로젝트당 이미지 수를 제한하려면 `GOSA_MAX_IMAGES_PER_PROJECT`도 설정합니다. 기본값은 0입니다. 배포 시 설정은 셸 환경 변수에서 읽습니다. 로컬 `.env`, SQLite 파일, 생성된 시험지는 소스 업로드에서 제외됩니다.
+
+```bash
+./gosa-cloudrun.sh deploy
+./gosa-cloudrun.sh url
+./gosa-cloudrun.sh check
+```
+
+배포 시 보안 쿠키를 켜고 인스턴스당 CPU 1개와 메모리 2 GiB를 할당합니다. 인스턴스는 0~2개로 조절되며 각각 요청 하나씩 처리합니다. 시작 시 `/health`에서 Firestore와 버킷 접근을 검사합니다. 확인 명령은 공개 주소에서 예제 PDF도 생성합니다. 배포 후 계정으로 로그인해 이미지가 포함된 프로젝트를 저장하고 다시 열어 시험지를 내려받으면 실제 계정 작업도 확인할 수 있습니다.
+
+## 업데이트와 기존 데이터
+
+업데이트하려면 같은 프로젝트, 데이터베이스, 버킷, 초대 설정으로 `deploy`와 `check`를 다시 실행하세요. 서비스 중인 리비전과 최근 로그는 다음 명령으로 조회합니다.
+
+```bash
+./gosa-cloudrun.sh status
+./gosa-cloudrun.sh logs
+```
+
+첫 배포 시 클라우드 저장소는 비어 있습니다. 기존 SQLite 설치는 Docker Compose로 계속 운영할 수 있습니다. 작성 중인 시험지를 옮기려면 로컬 편집기에서 **전체 프로젝트**로 내보낸 뒤 클라우드 편집기에서 불러와 사용할 계정에 저장하세요. 이미지와 프로젝트에 적용된 스타일도 함께 옮겨집니다. 계정 자격 증명, 세션, 계정에 따로 저장한 스타일 템플릿 목록은 프로젝트 내보내기 범위 밖입니다.
+
+프로젝트를 저장하면 새 객체를 업로드한 뒤 Firestore의 리비전을 갱신합니다. 동시 편집 시 저장된 리비전을 확인하고, 새 버전이 확정되면 이전 객체를 삭제합니다. 요청이 중단되면 참조되지 않는 객체가 버킷에 남을 수 있습니다. 복구를 위해 Firestore와 버킷 백업을 함께 보관하세요. 운영 중인 프로젝트 경로에 파일 나이 기준 삭제 규칙을 적용하면 사용 중인 시험지도 삭제될 수 있습니다. [Firestore 백업](https://docs.cloud.google.com/firestore/native/docs/backups) · [Cloud Storage 소프트 삭제](https://docs.cloud.google.com/storage/docs/soft-delete)

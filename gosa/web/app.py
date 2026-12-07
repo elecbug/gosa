@@ -8,6 +8,7 @@ from flask import Flask, abort, g, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import generate_password_hash
 
+from gosa import __version__
 from gosa.style import DEFAULT_STYLE
 from .i18n import GUEST_LANGUAGE_COOKIE, KOREAN, language_settings, t
 from . import store
@@ -16,11 +17,16 @@ from .workspace import run_project
 
 def create_app(config=None):
     app = Flask(__name__, static_url_path="/assets")
+    on_cloud_run = bool(os.environ.get("K_SERVICE"))
     data_dir = Path(os.environ.get("GOSA_DATA_DIR") or os.environ.get("EXAM_DATA_DIR") or Path.home() / ".local/share/gosa")
     image_limit = os.environ.get("GOSA_MAX_IMAGES_PER_PROJECT", "0")
     if not image_limit.isascii() or not image_limit.isdecimal():
         raise ValueError("GOSA_MAX_IMAGES_PER_PROJECT must be a nonnegative integer")
     app.config.from_mapping(DATABASE=str(data_dir / "workspace.sqlite3"), MAX_CONTENT_LENGTH=24 * 1024**2,
+                            DB_BACKEND=os.environ.get("GOSA_DB_BACKEND", "sqlite"),
+                            CLOUD_PROJECT=os.environ.get("GOOGLE_CLOUD_PROJECT"),
+                            FIRESTORE_DATABASE=os.environ.get("GOSA_FIRESTORE_DATABASE", "(default)"),
+                            STORAGE_BUCKET=os.environ.get("GOSA_STORAGE_BUCKET"),
                             MAX_IMAGES_PER_PROJECT=int(image_limit),
                             INVITE_CODE=os.environ.get("GOSA_INVITE_CODE", ""),
                             COOKIE_SECURE=os.environ.get("GOSA_COOKIE_SECURE", os.environ.get("EXAM_COOKIE_SECURE")) == "1",
@@ -28,8 +34,19 @@ def create_app(config=None):
     app.config.update(config or {})
     if app.config["INVITE_CODE"] and not re.fullmatch(r"[A-Za-z0-9]{8}", app.config["INVITE_CODE"]):
         raise ValueError("GOSA_INVITE_CODE must be empty or exactly 8 ASCII letters or digits")
-    app.teardown_appcontext(store.close_db)
-    store.init_db(app)
+    if app.config["DB_BACKEND"] == "firestore":
+        if not all(app.config[key] for key in ("CLOUD_PROJECT", "FIRESTORE_DATABASE", "STORAGE_BUCKET")):
+            raise ValueError("Firestore requires GOOGLE_CLOUD_PROJECT, GOSA_FIRESTORE_DATABASE and GOSA_STORAGE_BUCKET")
+        from .cloud_store import CloudStore
+        app.extensions["gosa_store"] = CloudStore(app.config["CLOUD_PROJECT"], app.config["FIRESTORE_DATABASE"],
+                                                  app.config["STORAGE_BUCKET"])
+    elif app.config["DB_BACKEND"] == "sqlite" and not on_cloud_run:
+        from . import sqlite_store
+        app.teardown_appcontext(sqlite_store.close_db)
+        sqlite_store.init_db(app)
+        app.extensions["gosa_store"] = sqlite_store
+    else:
+        raise ValueError("Choose sqlite or firestore for GOSA_DB_BACKEND. Cloud Run requires firestore.")
     app.register_blueprint(store.api)
 
     @app.before_request
@@ -46,6 +63,14 @@ def create_app(config=None):
 
     @app.after_request
     def headers(response):
+        if on_cloud_run and (response.content_length or 0) >= 32 * 1024**2:
+            # Gunicorn streams HTTP/1.1 responses without Content-Length on Cloud Run.
+            if response.is_sequence:
+                body = response.get_data()
+                chunk = 256 * 1024
+                response.response = (body[i:i + chunk] for i in range(0, len(body), chunk))
+            response.headers.pop("Content-Length")
+            response.automatically_set_content_length = False
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         nonce = f" 'nonce-{g.style_nonce}'" if "style_nonce" in g else ""
@@ -65,7 +90,7 @@ def create_app(config=None):
     def index():
         g.style_nonce = secrets.token_urlsafe(24)
         response = app.make_response(render_template("index.html", style_nonce=g.style_nonce, t=t,
-                                                     korean=KOREAN, **g.ui))
+                                                     korean=KOREAN, version=__version__, **g.ui))
         response.vary.add("Cookie")
         response.vary.add("Accept-Language")
         response.cache_control.private = True
@@ -74,6 +99,8 @@ def create_app(config=None):
 
     @app.get("/health")
     def health():
+        if app.config["DB_BACKEND"] == "firestore":
+            app.extensions["gosa_store"].check_access()
         return jsonify(status="ok")
 
     @app.get("/api/start")

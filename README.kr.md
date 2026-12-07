@@ -24,6 +24,7 @@ gosa examples/science.meta.json examples/science.questions.jsonl -o build/scienc
 ## 문서
 
 - [배포와 데이터 저장](docs/deployment.kr.md)
+- [Google Cloud Run 배포](docs/cloud-run.kr.md)
 - [웹 편집기](docs/web-editor.kr.md)
 - [명령줄로 시험지 생성](docs/cli.kr.md)
 - [메타데이터와 문제은행](docs/input-formats.kr.md)

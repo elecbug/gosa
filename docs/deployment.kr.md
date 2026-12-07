@@ -2,6 +2,8 @@
 
 [처음으로](../README.kr.md) · [English](deployment.md)
 
+Google에서 Firestore와 Cloud Storage를 사용해 운영하려면 [Cloud Run 배포 안내](cloud-run.kr.md)를 따르세요.
+
 ## 서비스 시작
 
 기존 설치를 업데이트한다면 `docker compose ls`로 기존 프로젝트 이름을 확인하고, 실행 전에 저장소 루트의 `.env`에서 `COMPOSE_PROJECT_NAME`을 그 이름으로 지정합니다. 그러면 기존 네트워크와 작업 볼륨을 다시 사용하므로 계정, 프로젝트, 스타일 템플릿을 계속 이용할 수 있습니다. 새로 설치할 때의 기본 프로젝트 이름은 `gosa`입니다.

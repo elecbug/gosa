@@ -2,6 +2,8 @@
 
 [Home](../README.md) · [Korean](deployment.kr.md)
 
+For Google-hosted deployments with Firestore and Cloud Storage, follow the [Cloud Run guide](cloud-run.md).
+
 ## Start the service
 
 For an existing installation, find its project name with `docker compose ls`. Before starting GOSA, set `COMPOSE_PROJECT_NAME` to that name in the repository’s `.env` file. Compose will reuse the existing network and workspace volume, including accounts, projects and style templates. New installations default to the project name `gosa`.

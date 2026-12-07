@@ -24,6 +24,7 @@ gosa examples/science.meta.json examples/science.questions.jsonl -o build/scienc
 ## Documentation
 
 - [Deployment and storage](docs/deployment.md)
+- [Deploy to Google Cloud Run](docs/cloud-run.md)
 - [Web editor](docs/web-editor.md)
 - [Command-line generation](docs/cli.md)
 - [Metadata and question banks](docs/input-formats.md)

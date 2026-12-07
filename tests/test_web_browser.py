@@ -110,6 +110,7 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(problems, [])
 
     def test_menu_and_toolbar_labels_fit_on_one_line(self):
+        from gosa import __version__
         from playwright.sync_api import expect
 
         with workspace_page(locale="en-US") as page:
@@ -119,13 +120,15 @@ class BrowserTests(unittest.TestCase):
             expect(page.locator("#preview-kind")).to_have_text("Student answer sheet")
             for language, bank in (("en", "Question bank"), ("ko", "문제은행")):
                 page.locator("#ui-language").select_option(language)
+                expect(page.locator(".app-version")).to_have_text("v" + __version__)
                 nav.get_by_role("button", name=bank).click()
                 # Exercise the widest menu item with a five-digit count without rendering a large exam.
                 page.locator('[data-count="questions"]').evaluate("el => el.textContent = '10000'")
                 for width in (320, 360, 384, 385, 560, 561, 700, 701, 900, 901, 1150, 1151, 1440, 1920):
                     with self.subTest(language=language, width=width):
                         page.set_viewport_size({"width": width, "height": 900})
-                        self.assert_labels_fit(page, "#nav button, #tab-title, .rail-bottom button, #preview-kind")
+                        expect(page.locator(".app-version")).to_be_visible()
+                        self.assert_labels_fit(page, ".brand, #nav button, #tab-title, .rail-bottom button, #preview-kind")
                 page.set_viewport_size({"width": 320, "height": 900})
                 page.locator("#import").click()
                 self.assert_labels_fit(page, "#modal-title")

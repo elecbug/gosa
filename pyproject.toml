@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "GOSA"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Generate one- and two-column exam papers from JSON and JSONL."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,12 +12,16 @@ dependencies = ["typst>=0.15,<0.16", "ziamath>=0.13,<0.14", "markdown-it-py>=4,<
 
 [project.optional-dependencies]
 web = ["Flask>=3.1,<4", "gunicorn>=23,<27"]
+cloud = ["google-cloud-firestore>=2.16,<3", "google-cloud-storage>=2.16,<4"]
 
 [project.scripts]
 gosa = "gosa.__main__:main"
 
 [tool.setuptools]
 packages = ["gosa", "gosa.web"]
+
+[tool.setuptools.dynamic]
+version = {attr = "gosa.__version__"}
 
 [tool.setuptools.package-data]
 gosa = ["paper.typ"]

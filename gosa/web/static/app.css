@@ -110,6 +110,12 @@ i svg {
   width: 36px;
   height: 36px;
 }
+.app-version {
+  color: #c4d5c9;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+}
 .rail button {
   color: #dce7df;
   justify-content: flex-start;
