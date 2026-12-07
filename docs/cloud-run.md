@@ -50,7 +50,17 @@ After deployment, use the same `PROJECT_ID`, `REGION` and `SERVICE`. The default
 
 ## Updates and existing data
 
-For an update, use the same project, database, bucket and secret selection, then run `deploy` and `check` again. Inspect the serving revision or logs with the following commands.
+For an existing service, select its Google Cloud project in Cloud Shell and use the same `REGION` and `SERVICE` as the initial deployment. From the GOSA checkout, run:
+
+```bash
+export PROJECT_ID="$(gcloud config get-value project)"
+./gosa-cloudrun.sh update-deploy
+./gosa-cloudrun.sh check
+```
+
+`update-deploy` pulls the current Git branch from its configured upstream with `--ff-only`, then builds and deploys the updated checkout. Commit or stash tracked edits first. If the pull fails, the command stops before deployment. The new revision inherits the service’s invitation setting, image limit, database and bucket. To deploy the current checkout directly, use `./gosa-cloudrun.sh deploy --source-only`.
+
+Inspect the serving revision or logs with the following commands.
 
 ```bash
 ./gosa-cloudrun.sh status

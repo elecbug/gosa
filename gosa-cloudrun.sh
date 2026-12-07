@@ -3,10 +3,12 @@ set -euo pipefail
 
 usage() {
   cat <<'HELP'
-Usage: ./gosa-cloudrun.sh {setup|invite|deploy|status|url|domain-check|domain|domains|check|logs|help} [domain]
+Usage: ./gosa-cloudrun.sh <command> [argument]
   setup   Enable APIs, provision storage and bind the build and runtime roles
   invite  Prompt for an 8-character code and store a new Secret Manager version
   deploy  Build this checkout and deploy the public HTTPS web editor
+  deploy --source-only   Build this checkout using the existing service settings
+  update-deploy          Pull the current branch (fast-forward only), then deploy its source
   status  Show the serving revision, traffic and URL
   url     Print the service URL
   domain-check [domain]  Validate a .cloud.run mapping (default gosa-exam.cloud.run)
@@ -16,14 +18,14 @@ Usage: ./gosa-cloudrun.sh {setup|invite|deploy|status|url|domain-check|domain|do
   logs    Read the latest 50 service log entries
 
 Set PROJECT_ID explicitly. REGION defaults to asia-northeast3, SERVICE to gosa.
-For deploy, export GOSA_INVITE_SECRET as name:version, or as an empty string
+For the initial deploy, export GOSA_INVITE_SECRET as name:version, or as an empty string
 to allow open registration. See docs/cloud-run.md for setup and permissions.
 HELP
 }
 
 case "${1:-help}" in
   help|-h|--help) usage; exit 0 ;;
-  setup|invite|deploy|status|url|domain-check|domain|domains|check|logs) ;;
+  setup|invite|deploy|update-deploy|status|url|domain-check|domain|domains|check|logs) ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -84,7 +86,18 @@ invite() {
   printf 'export GOSA_INVITE_SECRET=gosa-invite:%s\n' "${version##*/}"
 }
 
+deploy_source() {
+  cloud run deploy "$SERVICE" --source="$ROOT" --region="$REGION" \
+    --build-service-account="projects/$PROJECT_ID/serviceAccounts/$BUILDER" "$@"
+}
+
 deploy() {
+  if [[ $# -eq 1 && "$1" == --source-only ]]; then
+    cloud run services describe "$SERVICE" --region="$REGION" --format=none
+    deploy_source
+    return
+  fi
+  [[ $# -eq 0 ]] || die "Usage: $0 deploy [--source-only]"
   [[ -v GOSA_INVITE_SECRET ]] || die "Export GOSA_INVITE_SECRET=name:version, or export GOSA_INVITE_SECRET='' for open registration."
   local image_limit="${GOSA_MAX_IMAGES_PER_PROJECT:-0}"
   [[ "$image_limit" =~ ^[0-9]+$ ]] || die "GOSA_MAX_IMAGES_PER_PROJECT must be a nonnegative integer."
@@ -95,8 +108,7 @@ deploy() {
   else
     secret_args+=(--remove-secrets=GOSA_INVITE_CODE)
   fi
-  cloud run deploy "$SERVICE" --source="$ROOT" --region="$REGION" --execution-environment=gen2 \
-    --service-account="$RUNTIME" --build-service-account="projects/$PROJECT_ID/serviceAccounts/$BUILDER" \
+  deploy_source --execution-environment=gen2 --service-account="$RUNTIME" \
     --port=8000 --cpu=1 --memory=2Gi --min=0 --max=2 --concurrency=1 --timeout=90s \
     --startup-probe=httpGet.path=/health,httpGet.port=8000,timeoutSeconds=10,periodSeconds=12,failureThreshold=10 \
     --no-invoker-iam-check --ingress=all \
@@ -104,12 +116,24 @@ deploy() {
     "${secret_args[@]}"
 }
 
+update_deploy() {
+  local changes
+  changes="$(git -C "$ROOT" status --porcelain --untracked-files=no)"
+  [[ -z "$changes" ]] || die "Tracked files have local changes. Commit or stash them before running update-deploy."
+  git -C "$ROOT" pull --ff-only
+  exec bash "$ROOT/gosa-cloudrun.sh" deploy --source-only
+}
+
 url() { cloud run services describe "$SERVICE" --region="$REGION" --format='value(status.url)'; }
 
 case "$1" in
   setup) setup ;;
   invite) invite ;;
-  deploy) deploy ;;
+  deploy) shift; deploy "$@" ;;
+  update-deploy)
+    [[ $# -eq 1 ]] || die "Usage: $0 update-deploy"
+    update_deploy
+    ;;
   url) url ;;
   domain-check|domain)
     [[ $# -le 2 ]] || die "Usage: $0 $1 [name.cloud.run]"

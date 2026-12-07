@@ -50,7 +50,17 @@ API 활성화, Firestore·버킷 생성, 서비스 계정 생성, IAM 역할 부
 
 ## 업데이트와 기존 데이터
 
-업데이트하려면 같은 프로젝트, 데이터베이스, 버킷, 초대 설정으로 `deploy`와 `check`를 다시 실행하세요. 서비스 중인 리비전과 최근 로그는 다음 명령으로 조회합니다.
+기존 서비스를 업데이트하려면 Cloud Shell에서 해당 Google Cloud 프로젝트를 선택하고, 처음 배포했을 때와 같은 `REGION`과 `SERVICE`를 사용하세요. GOSA 저장소에서 다음 명령을 실행합니다.
+
+```bash
+export PROJECT_ID="$(gcloud config get-value project)"
+./gosa-cloudrun.sh update-deploy
+./gosa-cloudrun.sh check
+```
+
+`update-deploy`는 현재 Git 브랜치가 추적하는 원격 브랜치에서 `--ff-only`로 변경 사항을 받은 뒤 소스를 빌드해 배포합니다. 추적 중인 파일을 수정했다면 먼저 커밋하거나 스태시에 보관하세요. 소스 갱신에 실패하면 배포 전에 중단합니다. 새 리비전에는 운영 중인 서비스의 초대 설정, 이미지 제한, 데이터베이스와 버킷 설정이 적용됩니다. 현재 로컬 소스를 바로 배포하려면 `./gosa-cloudrun.sh deploy --source-only`를 사용하세요.
+
+서비스 중인 리비전과 최근 로그는 다음 명령으로 조회합니다.
 
 ```bash
 ./gosa-cloudrun.sh status
