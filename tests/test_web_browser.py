@@ -41,6 +41,30 @@ def workspace_page(locale="ko-KR", signed_in=True, **config):
 @unittest.skipUnless(os.environ.get("GOSA_BROWSER_BIN") and find_spec("playwright") and find_spec("flask"),
                      "browser integration requires Playwright and GOSA_BROWSER_BIN")
 class BrowserTests(unittest.TestCase):
+    def test_home_reopens_last_visited_project(self):
+        from playwright.sync_api import expect
+
+        with workspace_page(locale="en-US") as page:
+            home = page.url
+            title = page.get_by_label("Exam title", exact=True)
+            expect(title).to_have_value("지구와 달 탐구")
+            for value in ("First exam", "Second exam"):
+                page.locator("#new").click()
+                page.get_by_role("button", name="Blank exam").click()
+                title.fill(value)
+                page.locator("#save").click()
+                expect(page.locator("#save-state")).to_have_text("Saved")
+            second_link = page.url
+            page.locator("#projects").click()
+            page.get_by_role("button", name="First exam", exact=True).click()
+            expect(title).to_have_value("First exam")
+            for url, expected in ((home, "First exam"), (home + "#project/" + "0" * 24, "First exam"),
+                                  (second_link, "Second exam"), (home, "Second exam")):
+                visit = page.context.new_page()
+                visit.goto(url)
+                expect(visit.get_by_label("Exam title", exact=True)).to_have_value(expected)
+                visit.close()
+
     def test_image_limit_on_upload_raw_edit_and_import(self):
         from playwright.sync_api import expect
 
@@ -391,7 +415,8 @@ class BrowserTests(unittest.TestCase):
             saved, = json.loads(contents)["selection_presets"]
             self.assertEqual(saved["name"], "홀수")
             self.assertEqual(saved["settings"]["range"], "1,3")
-            page.goto(page.url.split("#")[0])
+            page.locator("#new").click()
+            modal.get_by_role("button", name="빈 시험지").click()
             selection.click()
             expect(page.get_by_role("heading", name="저장된 출제 설정")).to_be_visible()
             expect(page.get_by_text("홀수", exact=True)).to_have_count(0)

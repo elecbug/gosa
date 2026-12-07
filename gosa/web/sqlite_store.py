@@ -39,6 +39,9 @@ def init_db(app):
                 body TEXT NOT NULL, revision INTEGER NOT NULL, updated INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS by_owner ON projects(owner, updated DESC);
+            CREATE TABLE IF NOT EXISTS project_visits (
+                project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, opened INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS style_templates (
                 id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id),
                 name TEXT NOT NULL COLLATE NOCASE, style TEXT NOT NULL, revision INTEGER NOT NULL,
@@ -105,6 +108,21 @@ def start_session(owner, token, previous, address, now, expires):
         return pref["language"] if pref else None
 
 
+def recent_project_id(owner):
+    row = db().execute("SELECT p.id FROM projects p LEFT JOIN project_visits v ON v.project_id=p.id "
+                       "WHERE p.owner=? ORDER BY v.opened DESC,p.updated DESC,p.id LIMIT 1", (owner,)).fetchone()
+    return row["id"] if row else None
+
+
+def record_project_open(owner, project_id):
+    with db() as con:
+        result = con.execute("INSERT INTO project_visits(project_id,opened) SELECT id,? FROM projects "
+                             "WHERE owner=? AND id=? ON CONFLICT(project_id) DO UPDATE SET opened=excluded.opened",
+                             (time.time_ns(), owner, project_id))
+        if not result.rowcount:
+            missing("projects")
+
+
 def list_items(kind, owner):
     if kind == "projects":
         rows = db().execute("SELECT id, CASE WHEN title=? THEN json_extract(body, '$.metadata.title') "
@@ -133,6 +151,7 @@ def create_item(kind, owner, item_id, name, data):
     with db() as con:
         if kind == "projects":
             con.execute("INSERT INTO projects VALUES(?,?,?,?,1,?)", (item_id, owner, name, body, time.time_ns()//1_000_000))
+            con.execute("INSERT INTO project_visits(project_id,opened) VALUES(?,?)", (item_id, time.time_ns()))
         else:
             try:
                 con.execute("INSERT INTO style_templates(id,owner,name,style,revision) VALUES(?,?,?,?,1)",

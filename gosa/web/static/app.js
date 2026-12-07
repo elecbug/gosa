@@ -507,6 +507,9 @@ async function persistProject() {
   }
   note(t("Saved to My projects."));
 }
+async function openProject(id) {
+  return (await api(id ? "projects/" + id + "/open" : "projects/open", "POST")).json();
+}
 async function projects() {
   const data = await (await api("projects")).json();
   const rows = data.projects.map((item) =>
@@ -517,7 +520,7 @@ async function projects() {
         item.title,
         action(async () => {
           if (!mayLeave()) return;
-          const saved = await (await api("projects/" + item.id)).json();
+          const saved = await openProject(item.id);
           replaceProject(saved.project, saved.id, saved.revision);
           modal.close();
         }),
@@ -950,11 +953,12 @@ async function init() {
   let saved;
   if (linkedId) {
     try {
-      saved = await (await api("projects/" + linkedId)).json();
+      saved = await openProject(linkedId);
     } catch (error) {
       if (error.status !== 404) throw error;
     }
   }
+  if (!saved) saved = await openProject();
   if (saved) replaceProject(saved.project, saved.id, saved.revision);
   else replaceProject(structuredClone(sample));
   language.disabled = false;

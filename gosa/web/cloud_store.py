@@ -88,6 +88,22 @@ class CloudStore:
         batch.commit()
         return self.users.document(owner).get(field_paths=["language"]).get("language")
 
+    def recent_project_id(self, owner):
+        projects = self.users.document(owner).collection("projects")
+        # Firestore excludes documents missing the ordered field. Older projects have only updated.
+        for field in ("opened", "updated"):
+            query = projects.order_by(field, direction=firestore.Query.DESCENDING).limit(1).select([])
+            doc = next(query.stream(), None)
+            if doc is not None:
+                return doc.id
+        return None
+
+    def record_project_open(self, owner, project_id):
+        try:
+            self.item_ref("projects", owner, project_id).update({"opened": firestore.SERVER_TIMESTAMP})
+        except NotFound:
+            missing("projects")
+
     def list_items(self, kind, owner):
         keys = ("title", "updated", "revision") if kind == "projects" else ("name", "revision")
         docs = self.users.document(owner).collection(kind).select(keys).stream()
@@ -152,6 +168,7 @@ class CloudStore:
         batch = self.db.batch()
         if kind == "projects":
             row.update(title=name if len(name) <= 1500 else None, updated=time.time_ns() // 1_000_000,
+                       opened=firestore.SERVER_TIMESTAMP,
                        blob=self.upload(ref, data))
         else:
             row.update(name=name, style=json.dumps(data, ensure_ascii=False, allow_nan=False))
@@ -162,7 +179,7 @@ class CloudStore:
         except AlreadyExists:
             # A retry following an ambiguous commit can find our own object already published.
             committed = ref.get().to_dict()
-            if committed == row:
+            if committed == row or (kind == "projects" and committed and committed["blob"] == row["blob"]):
                 return
             if kind == "style_templates":
                 duplicate(kind)

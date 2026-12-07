@@ -48,6 +48,8 @@ A full project contains the metadata, questions, stylesheet, blueprint, output s
 
 If the registration form shows **Invitation code**, enter the eight-character code from the administrator, including its original capitalization. Returning users sign in with their username and password.
 
+The editor opens the Earth and Moon example when your account has no saved projects. Otherwise, it reopens the last saved project you opened, including on another device. A direct project link opens that project first. For older projects with no opening history, the editor uses the most recently saved one.
+
 Choose **Save** or press Ctrl+S (Command+S on macOS) while editing. Open a saved draft from **My projects**. If two tabs save the same revision, export your current draft before reopening the project.
 
 To reuse a stylesheet, open **Style → My style templates**, enter a name and choose **Save current style**. In another project, select the template and choose **Apply**. Each project gets a copy. Updating or deleting a template affects the account’s template list. [Account storage](deployment.md)

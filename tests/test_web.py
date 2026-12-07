@@ -90,6 +90,48 @@ class WebTests(unittest.TestCase):
             with self.subTest(code=code), self.assertRaisesRegex(ValueError, "GOSA_INVITE_CODE"):
                 create_app({**self.config, "INVITE_CODE": code})
 
+    def test_resume_tracks_account_opens_independently_of_edits(self):
+        self.assertEqual(self.post("projects/open", {}).status_code, 401)
+        self.register("Writer")
+        self.assertIsNone(self.post("projects/open", {}).json)
+        first, second = [self.post("projects", {"project": self.sample}).json["id"] for _ in range(2)]
+        self.assertEqual(self.post("projects/open", {}).json["id"], second)
+        opened = self.post(f"projects/{first}/open", {}).json
+        self.assertEqual(opened, {"id": first, "revision": 1, "project": self.sample})
+        update = {"project": self.sample, "revision": 1}
+        self.assertEqual(self.client.put(f"/api/projects/{second}", json=update, headers=self.headers).status_code, 200)
+
+        other = self.app.test_client()
+        self.register("OtherWriter", other)
+        self.assertEqual(self.post(f"projects/{first}/open", {}, other).status_code, 404)
+        self.assertIsNone(self.post("projects/open", {}, other).json)
+        device = self.app.test_client()
+        self.post("auth/login", {"username": "Writer", "password": "example-test-pass"}, device)
+        self.assertEqual(self.post("projects/open", {}, device).json["id"], first)
+        device.delete(f"/api/projects/{first}", json={"revision": 1}, headers=self.headers)
+        self.assertEqual(self.post("projects/open", {}).json["id"], second)
+        device.delete(f"/api/projects/{second}", json={"revision": 2}, headers=self.headers)
+        self.assertIsNone(self.post("projects/open", {}).json)
+
+    def test_resume_uses_save_order_for_legacy_projects(self):
+        self.register("Writer")
+        ids = [self.post("projects", {"project": self.sample}).json["id"] for _ in range(2)]
+        # Recreate the metadata of projects saved before opening history existed.
+        with self.app.app_context():
+            store = self.app.extensions["gosa_store"]
+            if self.app.config["DB_BACKEND"] == "sqlite":
+                with store.db() as con:
+                    con.execute("DELETE FROM project_visits")
+                    con.executemany("UPDATE projects SET updated=? WHERE id=?", enumerate(ids))
+            else:
+                from google.cloud import firestore
+                owner = store.find_user("writer")["id"]
+                for updated, item in enumerate(ids):
+                    store.item_ref("projects", owner, item).update({"updated": updated, "opened": firestore.DELETE_FIELD})
+        self.assertEqual(self.post("projects/open", {}).json["id"], ids[1])
+        self.post(f"projects/{ids[0]}/open", {})
+        self.assertEqual(self.post("projects/open", {}).json["id"], ids[0])
+
     def test_private_project_persists_and_conflicts_are_detected(self):
         self.assertEqual(self.post("projects", {"project": self.sample}).status_code, 401)
         self.register("Writer")

@@ -6,6 +6,7 @@ import secrets
 import time
 
 from flask import Blueprint, abort, current_app, g, jsonify, request
+from werkzeug.exceptions import NotFound
 from werkzeug.local import LocalProxy
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -116,6 +117,25 @@ def auth(action):
     response.set_cookie(COOKIE, secret, max_age=LIFETIME, httponly=True, samesite="Lax",
                         secure=current_app.config["COOKIE_SECURE"], path="/")
     return response
+
+
+@api.post("/projects/open")
+@api.post("/projects/<project_id>/open")
+def open_project(project_id=None):
+    owner = user()["id"]
+    for _ in range(3):
+        target = project_id or storage.recent_project_id(owner)
+        if target is None:
+            return jsonify(None)
+        try:
+            saved = storage.get_item("projects", owner, target)
+            storage.record_project_open(owner, target)
+            return jsonify(saved)
+        except NotFound:
+            if project_id is not None:
+                raise
+            # The selected project was deleted while opening it. Try the next one.
+    abort(503)
 
 
 @api.route("/projects", methods=["GET", "POST"])
