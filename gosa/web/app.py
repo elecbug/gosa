@@ -2,8 +2,10 @@ import json
 import os
 import re
 import secrets
+from functools import cache
 from pathlib import Path
 
+import typst
 from flask import Flask, abort, g, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import generate_password_hash
@@ -13,6 +15,11 @@ from gosa.style import DEFAULT_STYLE
 from .i18n import GUEST_LANGUAGE_COOKIE, KOREAN, language_settings, t
 from . import store
 from .workspace import run_project
+
+
+@cache
+def print_fonts():
+    return typst.Fonts().families()
 
 
 def create_app(config=None):
@@ -112,7 +119,8 @@ def create_app(config=None):
     @app.get("/api/start")
     def start():
         sample = json.loads(Path(__file__).with_name("starter.project.json").read_text(encoding="utf-8"))
-        return jsonify(sample=sample, defaults=DEFAULT_STYLE, max_images_per_project=app.config["MAX_IMAGES_PER_PROJECT"],
+        return jsonify(sample=sample, defaults=DEFAULT_STYLE, fonts=print_fonts(),
+                       max_images_per_project=app.config["MAX_IMAGES_PER_PROJECT"],
                        invite_required=bool(app.config["INVITE_CODE"]))
 
     @app.post("/api/render/<action>")

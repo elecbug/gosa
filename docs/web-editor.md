@@ -17,6 +17,10 @@ Set **Exam details → Print language** to change labels on the printed paper. S
 
 In **Style → Margins and spacing → Space above candidate fields**, enter a gap in millimeters. You can enter zero or a decimal. Clear the field to restore the default of 2.5 mm at the top or 4 mm at the bottom.
 
+Under **Style → Typography and alignment → Text element**, select **Body text** for the base style, then choose **Candidate fields**, **Question number** or another element to customize it. Set **Font family**, **Font size (pt)**, **Weight**, **Font style**, **Letter spacing (pt)** and **Text color** independently. **Reset this text style** restores the defaults for the selected element only.
+
+The font list shows families available on the rendering server. For Korean text, choose a family with Hangul support such as Noto Sans CJK KR or Noto Serif CJK KR and check the preview. Use **Margins and spacing** to adjust line spacing and candidate row and column gaps. Use **Line widths (pt)** for rules and writing lines. See [stylesheet settings](stylesheets.md) for the complete list and JSON examples.
+
 In **Style → Typography and alignment → Footer alignment**, set **Page numbers** and **Footer subject** independently. Use **Header and candidate fields** for the exam summary, instructions and candidate field rows, and **Question alignment** for headings and question text.
 
 Set **Written workspace (mm)** under **Style → Margins and spacing** to reserve unruled space for each written response. In **Question bank**, leave **Workspace source** on **Use stylesheet** or choose **Custom height** and enter **Workspace (mm)** for that question or subquestion. Enter zero to remove the extra space.

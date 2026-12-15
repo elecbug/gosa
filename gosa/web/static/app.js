@@ -6,6 +6,7 @@ import { tabs, drawForm, outputFields, docNames, hasAllMatchesQuota } from "./fo
 const $ = (id) => document.getElementById(id);
 let project,
   defaults,
+  fonts,
   sample,
   maxImagesPerProject,
   tab = "metadata",
@@ -161,6 +162,7 @@ function ctx() {
   return {
     p: project,
     defaults,
+    fonts,
     index,
     checkImageCount,
     choose: (i) => (index = i),
@@ -1007,6 +1009,7 @@ async function init() {
   const start = await (await api("start")).json();
   sample = start.sample;
   defaults = start.defaults;
+  fonts = start.fonts;
   maxImagesPerProject = start.max_images_per_project;
   languagePreference = language.value === "auto" ? null : language.value;
   const linkedId = /^#project\/([0-9a-f]{24})$/.exec(location.hash)?.[1];

@@ -11,6 +11,13 @@ PDF·PNG 모두 `--style`로 UTF-8 JSON 파일을 전달합니다. 바꾸려는 
   "layout": {"candidate_fields_columns": 3, "question_number_style": "dotted", "choice_number_style": "circled"},
   "margins_mm": {"left": 22},
   "spacing_mm": {"candidate_fields_top": 6, "questions": 8, "work_space": 20},
+  "font_family": {"body": "sans", "title": "Noto Serif CJK KR", "candidate_fields": "body"},
+  "font_size_pt": {"body": 10.5, "title": 24, "candidate_fields": 12, "choices": 10},
+  "font_weight": {"candidate_fields": 700},
+  "font_style": {"instructions": "italic"},
+  "tracking_pt": {"title": 0.5},
+  "font_color": {"candidate_fields": "#254E78"},
+  "stroke_pt": {"header": 1, "candidate_fields": 0.8},
   "alignment": {"title": "center", "page_numbers": "center", "footer_subject": "right"},
   "show": {"date": false, "points": false, "answer_lines": true}
 }
@@ -24,16 +31,44 @@ gosa examples/science.meta.json examples/science.questions.jsonl --style example
 
 | 그룹 | 항목과 기본값 | 효과 |
 | --- | --- | --- |
-| `layout` | `columns` 2, `candidate_fields_columns` 2, `candidate_fields_position` `"top"` | 문제 본문은 1단 또는 2단입니다. 수험자 정보는 열 사이 간격 6mm가 용지 너비에 들어가는 범위에서 양의 정수로 한 줄의 칸 수를 따로 지정합니다. `"bottom"`으로 첫 페이지 꼬리말 위에 배치합니다. 기본 `choice_layout`은 `vertical`입니다. |
+| `layout` | `columns` 2, `candidate_fields_columns` 2, `candidate_fields_position` `"top"` | 문제 본문은 1단 또는 2단입니다. 수험자 칸 수는 열 간격을 포함해 본문 너비에 들어가는 양의 정수로 지정합니다. `"bottom"`으로 첫 페이지 꼬리말 위에 배치합니다. 기본 `choice_layout`은 `vertical`입니다. |
 | `layout.column_fill` | `"balanced"`(기본값), `"left-first"` | 짧은 2단 영역에서 높이 우선(`"balanced"`)은 두 단의 인쇄 높이 차이가 가장 작은 위치에서 단을 나눕니다. 왼쪽 우선(`"left-first"`)은 왼쪽 단을 채운 뒤 오른쪽 단으로 넘어가며, 다음 페이지에서도 같은 순서로 채웁니다. 두 방식 모두 문항에 지정한 단 나누기를 따릅니다. |
 | `figures` | `width_percent` 100 | 단 너비에 대한 기본 이미지 너비(%). 그림별 너비로 덮어쓸 수 있습니다. |
 | `margins_mm` | `top` 17, `right` 17, `bottom` 19, `left` 17 | A4 여백(mm). 아래 여백은 꼬리말을 포함합니다. |
 | `spacing_mm` | `columns` 10, `questions` 6, `choices` 1.2, `answer_lines` 7, `work_space` 0 | 단·문항·선지 사이 간격, 답안 줄 높이, 서술형 응답마다 추가할 줄 없는 풀이 공간의 높이(mm) |
 | `spacing_mm.candidate_fields_top` | 상단 배치 2.5, 하단 배치 4 | 시험지와 학생용 답안지에서 수험자 정보 첫 행 위의 여백(mm)입니다. 0 이상의 수를 입력합니다. 하단 배치에서는 수험자 칸의 위치를 고정하고 그 위의 본문과 단 구분선이 끝나는 위치를 조정합니다. |
 | `alignment` | `date`와 `page_numbers`는 기본 `"right"`, 나머지는 기본 `"left"` | 아래 각 항목을 `"left"`, `"center"`, `"right"`로 정렬합니다. 안내문·문제·지문·선지에는 `"justify"`도 쓸 수 있습니다. |
-| `font_size_pt` | `title` 26, `body` 10 | 제목과 본문 크기(pt). 본문 크기는 지문과 선지에도 적용됩니다. |
+| `spacing_mm` | `candidate_row_gap` 2.5, `candidate_column_gap` 6, `instructions_top` 3, `header_bottom` 5 | 수험자 정보의 행·열 간격, 안내문 위와 머리말 아래 여백(mm) |
+| `spacing_mm` | `blocks` 1.8, `passage_indent` 2.5, `choice_column_gap` 3, `subquestions` 2 | 지문·본문 블록·첫 선지·정답 위 간격, 지문 들여쓰기, 선지 열 간격, 소문항 위 간격(mm) |
+| `typography` | `leading_em` 0.62, `block_spacing_pt` 6 | 글자 크기에 비례하는 줄 사이 여백(em)과 기본 블록 간격(pt) |
+| `stroke_pt` | `header` 1.5, `footer` 0.5, `column_divider` 0.5, `candidate_fields` 0.6, `answer_lines` 0.45, `passage` 1, `table` 0.4 | 머리말·꼬리말·단 구분선, 수험자 필기선, 답안 줄, 지문 세로선과 표 테두리의 두께(pt). 0이면 선만 숨깁니다. |
 | `colors` | `text` #192c32, `accent` #245850, `muted` #4f6265, `rule` #afbfbe, `instruction_background` #f0f5f3 | 본문, 강조, 보조 글자, 구분선과 안내문 배경 색상(6자리 16진수) |
 | `show` | `unit`, `difficulty`, `column_divider` 기본 `false`, 나머지 기본 `true` | 아래 표의 항목별 표시 여부 |
+
+## 글꼴과 서식
+
+기본 본문은 고딕체 10pt, 제목은 명조체 26pt입니다. 각 속성을 독립적으로 지정합니다. 예를 들어 위 예시에서는 수험자 정보가 본문과 같은 글꼴을 사용하면서 12pt로 굵게 인쇄됩니다.
+
+| 속성 | 설정값 |
+| --- | --- |
+| `font_family` | `"sans"` 고딕체, `"serif"` 명조체, `"mono"` 고정폭 또는 출력 환경에 설치된 글꼴 이름입니다. 본문 이외의 항목에는 `"body"`로 본문 글꼴을 연결할 수 있습니다. |
+| `font_size_pt` | 0보다 큰 크기(pt). 소수도 허용합니다. |
+| `font_weight` | 100부터 900까지 100 단위입니다. 400은 보통, 700은 굵게입니다. |
+| `font_style` | `"normal"` 또는 `"italic"` |
+| `tracking_pt` | 자간(pt). 음수는 좁히고 양수는 넓힙니다. |
+| `font_color` | `colors`의 `"text"`, `"accent"`, `"muted"` 중 하나 또는 `"#RRGGBB"` 형식의 색상입니다. |
+
+| 적용 대상 | 각 속성에 사용할 키 |
+| --- | --- |
+| 기본 본문과 머리말 | `body`, `title`, `organization`, `date`, `document_label`, `exam_details`, `candidate_fields`, `instructions` |
+| 문항 | `section_title` 영역·공통 지문 제목, `question_info` 단원·난이도, `question_number` 문제·소문항 번호, `prompt` 문제, `points` 배점 |
+| 자료와 선택지 | `passage` 지문, `shared_passage` 공통 지문, `blocks` 문항의 텍스트 블록, `table` 표, `code` 인라인·블록 코드, `choice_number` 선지 번호, `choices` 선지 내용 |
+| 교사용 정답지 | `question_id`, `answer_label` 정답 표제, `answer` 정답, `explanation` 해설, `rubric` 채점 기준 |
+| 꼬리말 | `footer_subject`, `page_numbers` |
+
+크기를 생략하면 문제와 지문, 선지 내용은 본문 크기를 따릅니다. 시험지의 문제 번호는 본문의 110%, 단원·난이도는 85%, 표와 배점은 90%입니다. 수험자 정보와 시험지 선지 번호의 기본 크기는 9pt입니다. 문제·선지 번호의 서식을 지정하면 정답지와 답안지에도 반영됩니다.
+
+글꼴 파일은 스타일에 포함되지 않습니다. 지정한 글꼴이나 글자가 없으면 대체 글꼴을 사용하며, 실제 굵기와 기울기는 글꼴이 지원하는 서체에 따라 달라집니다. 인라인 수식은 주변 글자 크기를 따릅니다. 수식 자체의 글꼴과 이미지 안의 글자는 이 설정으로 바뀌지 않습니다.
 
 ## 정렬
 

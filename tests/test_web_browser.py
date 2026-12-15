@@ -362,6 +362,59 @@ class BrowserTests(unittest.TestCase):
             self.assertEqual(style["alignment"]["page_numbers"], "center")
             self.assertEqual(style["alignment"]["footer_subject"], "right")
 
+    def test_print_typography_persists_and_resets_one_element(self):
+        from playwright.sync_api import expect
+        from gosa.style import TEXT_ROLES
+
+        with workspace_page() as page:
+            style = page.get_by_role("navigation").get_by_role("button", name="스타일", exact=True)
+            style.click()
+            page.get_by_text("글자 크기와 정렬", exact=True).click()
+            target = page.get_by_label("서식 적용 대상")
+            options = target.locator("option")
+            self.assertEqual(set(options.evaluate_all("nodes => nodes.map(n => n.value)")), set(TEXT_ROLES))
+            self.assertTrue(all(options.all_text_contents()))
+            size = page.get_by_label("글자 크기 (pt)", exact=True)
+            expect(size).to_have_value("10")
+            size.fill("11.5")
+            target.select_option("candidate_fields")
+            expect(size).to_have_value("9")
+            size.fill("14")
+            family = page.get_by_label("글꼴", exact=True)
+            family.select_option("Libertinus Serif")
+            page.get_by_label("굵기", exact=True).select_option("700")
+            page.get_by_label("글자 기울기").select_option("italic")
+            page.get_by_label("자간 (pt)").fill("-0.2")
+            page.get_by_label("글자 색상").select_option("custom")
+            page.get_by_label("직접 지정한 색상", exact=True).fill("#993366")
+            page.get_by_text("선 두께 (pt)", exact=True).click()
+            page.get_by_label("수험자 정보 필기선").fill("0")
+            page.locator("#save").click()
+            expect(page.locator("#save-state")).to_have_text("저장됨")
+            page.reload()
+            style.click()
+            page.get_by_text("글자 크기와 정렬", exact=True).click()
+            target.select_option("candidate_fields")
+            expect(family).to_have_value("Libertinus Serif")
+            expect(size).to_have_value("14")
+            page.locator("#ui-language").select_option("en")
+            expect(page.get_by_label("Text element")).to_have_value("candidate_fields")
+            expect(page.get_by_label("Letter spacing (pt)")).to_have_value("-0.2")
+            expect(page.get_by_label("Custom color", exact=True)).to_have_value("#993366")
+            page.locator("#raw-mode").click()
+            saved = json.loads(page.locator("#raw-text").input_value())
+            self.assertEqual(saved["font_weight"], {"candidate_fields": 700})
+            self.assertEqual(saved["font_style"], {"candidate_fields": "italic"})
+            page.locator("#form-mode").click()
+            page.get_by_text("Typography and alignment", exact=True).click()
+            page.get_by_role("button", name="Reset this text style").click()
+            expect(page.get_by_label("Font size (pt)")).to_have_value("9")
+            page.locator("#raw-mode").click()
+            self.assertEqual(json.loads(page.locator("#raw-text").input_value()), {
+                "show": {"column_divider": True}, "font_size_pt": {"body": 11.5},
+                "stroke_pt": {"candidate_fields": 0},
+            })
+
     def test_written_workspace_switches_between_stylesheet_and_custom_height(self):
         from playwright.sync_api import expect
 

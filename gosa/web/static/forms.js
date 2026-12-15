@@ -13,6 +13,7 @@ import {
   readBase64,
 } from "./ui.js";
 import { richField } from "./rich-input.js";
+import { textStyles } from "./typography.js";
 
 export const tabs = () => [
   ["metadata", t("Exam details"), "info"],
@@ -52,11 +53,25 @@ const styleLabels = () => ({
   left: t("Left"),
   spacing_mm: t("Spacing (mm)"),
   candidate_fields_top: t("Space above candidate fields"),
+  candidate_row_gap: t("Candidate row gap"),
+  candidate_column_gap: t("Candidate column gap"),
+  header_bottom: t("Space below header"),
+  instructions_top: t("Space above instructions"),
+  choice_column_gap: t("Choice column gap"),
+  blocks: t("Content blocks"),
+  subquestions: t("Subquestions"),
+  passage_indent: t("Passage indent"),
+  stroke_pt: t("Line widths (pt)"),
+  header: t("Header rule"),
+  footer: t("Footer rule"),
+  table: t("Table"),
+  typography: t("Line and block spacing"),
+  leading_em: t("Line gap (em)"),
+  block_spacing_pt: t("Block spacing (pt)"),
   questions: t("Questions"),
   choices: t("Choices"),
   answer_lines: t("Answer lines"),
   work_space: t("Written workspace (mm)"),
-  font_size_pt: t("Font size (pt)"),
   body: t("Body text"),
   title: t("Title"),
   colors: t("Colors"),
@@ -1012,6 +1027,10 @@ function stylesForm(c) {
       };
       let label = labels[k] ?? k;
       if (group === "spacing_mm" && k === "columns") label = t("Column gutter");
+      if (group === "stroke_pt" && k === "candidate_fields") label = t("Candidate writing lines");
+      if (group === "stroke_pt" && k === "answer_lines") label = t("Answer line stroke");
+      if (group === "stroke_pt" && k === "passage") label = t("Passage rule");
+      if (group === "stroke_pt" && k === "column_divider") label = t("Divider stroke");
       if (group === "alignment" && k === "candidate_fields") label = t("Candidate field rows");
       if (typeof base === "boolean") return check(label, val, set);
       if (group === "layout" && k === "columns")
@@ -1100,16 +1119,18 @@ function stylesForm(c) {
         t("Margins and spacing"),
         groupFields("margins_mm"),
         groupFields("spacing_mm"),
+        groupFields("typography"),
       ),
       section(
         t("Typography and alignment"),
-        groupFields("font_size_pt"),
+        textStyles(c, labels),
         groupFields("alignment", ["page_numbers", "footer_subject"], t("Footer alignment")),
         groupFields("alignment", [
           "organization", "date", "document_label", "title", "exam_details", "instructions", "candidate_fields",
         ], t("Header and candidate fields")),
         groupFields("alignment", ["section_title", "prompt", "passage", "choices"], t("Question alignment")),
       ),
+      section(labels.stroke_pt, fields(...controls("stroke_pt"))),
       section(labels.colors, fields(...controls("colors"))),
     ),
   ];

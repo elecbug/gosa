@@ -9,6 +9,7 @@ from itertools import product
 from pathlib import Path
 
 from gosa import ExamError, generate_exam
+from gosa.style import DEFAULT_STYLE, resolve_style
 
 
 class StyleTests(unittest.TestCase):
@@ -34,6 +35,70 @@ class StyleTests(unittest.TestCase):
                              document=document)
         xml = subprocess.check_output(["pdftotext", "-bbox", str(pdf), "-"])
         return ET.fromstring(xml).findall(".//{*}word")
+
+    @unittest.skipUnless(shutil.which("pdftohtml"), "PDF font inspection requires pdftohtml")
+    def test_independent_text_styles_across_documents(self):
+        self.bank.write_text(json.dumps({
+            "prompt": "Cedar", "choices": ["Willow", "Maple"], "answer": 1, "explanation": "Autumn",
+            "blocks": [{"type": "code", "text": "print(x)"}, {"type": "table", "rows": [["Column"]]}],
+        }))
+        self.style.write_text(json.dumps({
+            "font_family": {"body": "Libertinus Serif", "title": "body", "choices": "mono"},
+            "font_size_pt": {"candidate_fields": 14, "question_number": 16, "choice_number": 13, "choices": 12,
+                             "explanation": 15, "code": 11, "table": 8, "prompt": 17},
+            "font_weight": {"candidate_fields": 700, "title": 400}, "font_style": {"candidate_fields": "italic"},
+            "font_color": {"candidate_fields": "#993366", "choices": "accent", "question_number": "#112233"},
+            "stroke_pt": dict.fromkeys(DEFAULT_STYLE["stroke_pt"], 0),
+        }))
+        files = generate_exam(self.meta, self.bank, self.root / "bundle", document="bundle", style_path=self.style)
+        for kind, path in zip(("exam", "key", "sheet"), files):
+            with self.subTest(kind=kind):
+                xml = subprocess.check_output(["pdftohtml", "-zoom", "1", "-xml", "-i", "-nomerge", "-stdout", str(path)])
+                root = ET.fromstring(xml)
+                fonts = {font.get("id"): font for font in root.iter("fontspec")}
+                elements = {word: node for node in root.iter("text") for word in "".join(node.itertext()).split()}
+                def font(word):
+                    return fonts[elements[word].get("font")]
+
+                self.assertIsNone(elements["Orbit"].find(".//b"))
+                self.assertEqual(font("01").get("size"), "16")
+                self.assertEqual(font("01").get("color"), "#112233")
+                self.assertEqual(font("(1)").get("size"), "13")
+                if kind != "key":
+                    self.assertEqual(font("Name").get("size"), "14")
+                    self.assertIn("LibertinusSerif", font("Name").get("family"))
+                    self.assertEqual(font("Name").get("color"), "#993366")
+                    self.assertIsNotNone(elements["Name"].find(".//b"))
+                    self.assertIsNotNone(elements["Name"].find(".//i"))
+                if kind != "sheet":
+                    self.assertEqual(font("Cedar").get("size"), "17")
+                if kind == "exam":
+                    self.assertEqual(font("print(x)").get("size"), "11")
+                    self.assertEqual(font("Column").get("size"), "8")
+                    self.assertEqual(font("Willow").get("size"), "12")
+                    self.assertEqual(font("Willow").get("color"), DEFAULT_STYLE["colors"]["accent"])
+                if kind == "key":
+                    self.assertEqual(font("Autumn").get("size"), "15")
+
+    @unittest.skipUnless(shutil.which("pdftotext"), "PDF coordinates require pdftotext")
+    def test_field_gaps_tracking_and_automatic_choice_layout(self):
+        self.bank.write_text(json.dumps({"prompt": "Cedar", "choices": ["Willow", "Spruce", "Maple"]}))
+        base = {"layout": {"choice_layout": "auto"}}
+        before = {w.text: w for w in self.pdf_words(base)}
+        after = {w.text: w for w in self.pdf_words({
+            **base, "font_size_pt": {"choices": 26}, "tracking_pt": {"prompt": 0.5},
+            "spacing_mm": {"candidate_row_gap": 6.5, "candidate_column_gap": 10, "header_bottom": 7},
+        })}
+        def delta(word, key):
+            return float(after[word].get(key)) - float(before[word].get(key))
+
+        mm = 72 / 25.4
+        self.assertAlmostEqual(delta("ID", "xMin"), 2 * mm, delta=0.1)
+        self.assertAlmostEqual(delta("Class", "yMin"), 4 * mm, delta=0.1)
+        self.assertAlmostEqual(delta("Cedar", "yMin"), 6 * mm, delta=0.1)
+        self.assertAlmostEqual(delta("Cedar", "xMax"), 2, delta=0.1)
+        self.assertEqual(before["Willow"].get("yMin"), before["Maple"].get("yMin"))
+        self.assertLess(float(after["Willow"].get("yMin")), float(after["Maple"].get("yMin")))
 
     @unittest.skipUnless(shutil.which("pdftotext"), "PDF coordinates require pdftotext")
     def test_unit_and_difficulty_above_each_prompt(self):
@@ -374,6 +439,7 @@ class StyleTests(unittest.TestCase):
             self.assertAlmostEqual(end, height - 19 * 72 / 25.4, delta=2)
 
     def test_invalid_styles_preserve_existing_files(self):
+        self.assertEqual(resolve_style(DEFAULT_STYLE), DEFAULT_STYLE)
         pdf = self.root / "paper.pdf"
         pdf.write_bytes(b"previous")
         for invalid, field in [
@@ -385,6 +451,17 @@ class StyleTests(unittest.TestCase):
             ({"alignment": {"title": "diagonal"}}, "alignment.title"),
             ({"alignment": {"page_numbers": "justify"}}, "alignment.page_numbers"),
             ({"font_size_pt": {"title": 0}}, "font_size_pt.title"),
+            ({"font_size_pt": {"choices": -2}}, "font_size_pt.choices"),
+            ({"font_family": {"body": "body"}}, "font_family.body"),
+            ({"font_family": {"prompt": " "}}, "font_family.prompt"),
+            ({"font_family": {"title": 123}}, "font_family.title"),
+            ({"font_weight": {"title": 550}}, "font_weight.title"),
+            ({"font_style": {"candidate_fields": "bold"}}, "font_style.candidate_fields"),
+            ({"font_color": {"answer": "blue"}}, "font_color.answer"),
+            ({"tracking_pt": {"body": True}}, "tracking_pt.body"),
+            ({"typography": {"leading_em": -1}}, "typography.leading_em"),
+            ({"stroke_pt": {"table": -0.5}}, "stroke_pt.table"),
+            ({"spacing_mm": {"candidate_column_gap": 176}}, "spacing_mm.candidate_column_gap"),
             ({"colors": {"accent": "blue"}}, "colors.accent"),
             ({"layout": {"candidate_fields_columns": 0}}, "layout.candidate_fields_columns"),
             ({"layout": {"question_number_style": "oval"}}, "layout.question_number_style"),
