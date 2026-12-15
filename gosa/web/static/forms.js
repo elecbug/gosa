@@ -51,6 +51,7 @@ const styleLabels = () => ({
   bottom: t("Bottom"),
   left: t("Left"),
   spacing_mm: t("Spacing (mm)"),
+  candidate_fields_top: t("Space above candidate fields"),
   questions: t("Questions"),
   choices: t("Choices"),
   answer_lines: t("Answer lines"),
@@ -1000,11 +1001,14 @@ function stylesForm(c) {
   const labels = styleLabels();
   function controls(group, keys = Object.keys(c.defaults[group])) {
     return keys.map((k) => {
-      const base = c.defaults[group][k];
+      const base = k === "candidate_fields_top" && c.p.style.layout?.candidate_fields_position === "bottom"
+        ? 4
+        : c.defaults[group][k];
       const val = c.p.style[group]?.[k] ?? base;
       const set = (v) => {
         assign(c.p.style[group] ?? (c.p.style[group] = {}), k, v);
         c.touch();
+        if (k === "candidate_fields_position") c.redraw();
       };
       let label = labels[k] ?? k;
       if (group === "spacing_mm" && k === "columns") label = t("Column gutter");

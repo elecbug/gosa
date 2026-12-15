@@ -14,7 +14,8 @@ DEFAULT_STYLE = {
                "question_number_style": "padded", "choice_number_style": "parenthesized"},
     "figures": {"width_percent": 100},
     "margins_mm": {"top": 17, "right": 17, "bottom": 19, "left": 17},
-    "spacing_mm": {"columns": 10, "questions": 6, "choices": 1.2, "answer_lines": 7, "work_space": 0},
+    "spacing_mm": {"columns": 10, "questions": 6, "choices": 1.2, "answer_lines": 7, "work_space": 0,
+                   "candidate_fields_top": 2.5},
     "alignment": {"organization": "left", "date": "right", "document_label": "left",
                   "title": "left", "exam_details": "left", "instructions": "left",
                   "candidate_fields": "left", "section_title": "left", "prompt": "left",
@@ -94,6 +95,10 @@ def resolve_style(overrides, source="style"):
                 raise ExamError(f"{location} is an unknown style setting")
             _validate_value(group, key, value, location)
             style[group][key] = value
+
+    if (style["layout"]["candidate_fields_position"] == "bottom"
+            and "candidate_fields_top" not in overrides.get("spacing_mm", {})):
+        style["spacing_mm"]["candidate_fields_top"] = 4
 
     margins = style["margins_mm"]
     gutter = style["spacing_mm"]["columns"] if style["layout"]["columns"] == 2 else 0

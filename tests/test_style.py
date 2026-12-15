@@ -193,6 +193,25 @@ class StyleTests(unittest.TestCase):
                 if position == "bottom":
                     self.assertGreater(ys[0], 650)
 
+    @unittest.skipUnless(shutil.which("pdftotext"), "PDF coordinates require pdftotext")
+    def test_candidate_fields_top_spacing(self):
+        def positions(style, document):
+            return {w.text: float(w.get("yMin")) * 25.4 / 72 for w in self.pdf_words(style, document)}
+
+        spaced = {"spacing_mm": {"candidate_fields_top": 8.25}}
+        for document in ("exam", "answer-sheet"):
+            with self.subTest(document=document):
+                original = positions({}, document)
+                zero = positions({"spacing_mm": {"candidate_fields_top": 0}}, document)
+                moved = positions(spaced, document)
+                self.assertEqual(moved["min"], zero["min"])
+                for label in ("Name", "Class", "01"):
+                    self.assertAlmostEqual(original[label] - zero[label], 2.5, delta=0.05)
+                    self.assertAlmostEqual(moved[label] - zero[label], 8.25, delta=0.05)
+        hidden = {"show": {"candidate_fields": False}}
+        self.assertEqual(positions(hidden, "exam"), positions({**hidden, **spaced}, "exam"))
+        self.assertEqual(positions({}, "answer-key"), positions(spaced, "answer-key"))
+
     @unittest.skipUnless(shutil.which("pdftotext"), "PDF content check requires pdftotext")
     def test_empty_bank_prints_only_the_configured_form(self):
         self.bank.write_text("\n \n", encoding="utf-8")
@@ -293,7 +312,8 @@ class StyleTests(unittest.TestCase):
     def test_bottom_fields_are_reserved_once_on_the_first_page(self):
         self.bank.write_text("\n".join(json.dumps({"prompt": f"Prompt{i}."}) for i in range(150)),
                              encoding="utf-8")
-        style = {"layout": {"candidate_fields_position": "bottom"}, "show": {"column_divider": True}}
+        style = {"layout": {"candidate_fields_position": "bottom"}, "show": {"column_divider": True},
+                 "spacing_mm": {"candidate_fields_top": 20}}
         self.pdf_words(style)
         data = subprocess.check_output(["pdftotext", "-bbox", str(self.root / "paper.pdf"), "-"])
         pages = ET.fromstring(data).findall(".//{*}page")
@@ -301,8 +321,8 @@ class StyleTests(unittest.TestCase):
         words = pages[0].findall(".//{*}word")
         name = next(w for w in words if w.text == "Name")
         self.assertGreater(float(name.get("yMin")), 700)
-        self.assertTrue(all(float(w.get("yMax")) < float(name.get("yMin"))
-                            for w in words if w.text.startswith("Prompt")))
+        last_prompt = max(float(w.get("yMax")) for w in words if w.text.startswith("Prompt"))
+        self.assertGreaterEqual(float(name.get("yMin")) - last_prompt, 20 * 72 / 25.4 - 1)
         self.assertFalse(any(w.text == "Name" for page in pages[1:] for w in page.findall(".//{*}word")))
         style["show"]["candidate_fields"] = False
         self.assertNotIn("Name", [w.text for w in self.pdf_words(style)])
@@ -373,6 +393,7 @@ class StyleTests(unittest.TestCase):
             ({"layout": {"candidate_fields_columns": True}}, "layout.candidate_fields_columns"),
             ({"layout": {"candidate_fields_columns": 1000}}, "layout.candidate_fields_columns"),
             ({"spacing_mm": {"questions": -1}}, "spacing_mm.questions"),
+            ({"spacing_mm": {"candidate_fields_top": -1}}, "spacing_mm.candidate_fields_top"),
             ({"spacing_mm": {"work_space": -1}}, "spacing_mm.work_space"),
             ({"spacing_mm": {"columns": 200}}, "horizontal margins"),
             ({"margins_mm": {"bottom": 290}}, "top and bottom margins"),

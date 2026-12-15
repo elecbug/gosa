@@ -10,7 +10,7 @@ Pass a UTF-8 JSON stylesheet with `--style` for either output format. Include on
 {
   "layout": {"candidate_fields_columns": 3, "question_number_style": "dotted", "choice_number_style": "circled"},
   "margins_mm": {"left": 22},
-  "spacing_mm": {"questions": 8, "work_space": 20},
+  "spacing_mm": {"candidate_fields_top": 6, "questions": 8, "work_space": 20},
   "alignment": {"title": "center", "page_numbers": "center", "footer_subject": "right"},
   "show": {"date": false, "points": false, "answer_lines": true}
 }
@@ -29,6 +29,7 @@ gosa examples/science.meta.json examples/science.questions.jsonl --style example
 | `figures` | `width_percent` 100 | Default image width as a percentage of the question column. Each image can override it. |
 | `margins_mm` | `top` 17, `right` 17, `bottom` 19, `left` 17 | A4 page margins in millimeters. The bottom margin includes the footer. |
 | `spacing_mm` | `columns` 10, `questions` 6, `choices` 1.2, `answer_lines` 7, `work_space` 0 | Column, question and choice gaps, height of each answer line, and additional unruled space per written response, in millimeters. |
+| `spacing_mm.candidate_fields_top` | 2.5 at the top, 4 at the bottom | Space above the first row of candidate fields on the exam and student answer sheet, in millimeters. Accepts any nonnegative number. At the bottom, the fields stay fixed while the question area and column divider end earlier as the gap increases. |
 | `alignment` | `date` and `page_numbers` default to `"right"`. Other fields default to `"left"`. | Choose `"left"`, `"center"` or `"right"` for each field below. Instructions, prompts, passages and choices also accept `"justify"`. |
 | `font_size_pt` | `title` 26, `body` 10 | Point sizes for the title and question text. Body size also applies to passages and choices. |
 | `colors` | `text` #192c32, `accent` #245850, `muted` #4f6265, `rule` #afbfbe, `instruction_background` #f0f5f3 | Six-digit hex color strings for text, accents, secondary labels, rules and the instruction panel. |

@@ -25,7 +25,7 @@
 #let gap = style.spacing_mm.questions * 1mm
 #let fields = if show-field.candidate_fields and document-kind != "answer-key" { meta.candidate_fields } else { () }
 #let bottom-fields = fields.len() > 0 and style.layout.candidate_fields_position == "bottom"
-#let field-clearance = 4mm
+#let field-clearance = style.spacing_mm.candidate_fields_top * 1mm
 
 #let aligned(mode, content) = {
   if mode == "justify" {
@@ -185,7 +185,7 @@
       aligned(style.alignment.exam_details, text(size: 9pt, fill: muted, details.join("   ·   ")))
     }
     if top-fields {
-      v(2.5mm)
+      v(field-clearance)
       field-grid
     }
     if instructions != "" {

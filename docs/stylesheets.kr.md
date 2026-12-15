@@ -10,7 +10,7 @@ PDF·PNG 모두 `--style`로 UTF-8 JSON 파일을 전달합니다. 바꾸려는 
 {
   "layout": {"candidate_fields_columns": 3, "question_number_style": "dotted", "choice_number_style": "circled"},
   "margins_mm": {"left": 22},
-  "spacing_mm": {"questions": 8, "work_space": 20},
+  "spacing_mm": {"candidate_fields_top": 6, "questions": 8, "work_space": 20},
   "alignment": {"title": "center", "page_numbers": "center", "footer_subject": "right"},
   "show": {"date": false, "points": false, "answer_lines": true}
 }
@@ -29,6 +29,7 @@ gosa examples/science.meta.json examples/science.questions.jsonl --style example
 | `figures` | `width_percent` 100 | 단 너비에 대한 기본 이미지 너비(%). 그림별 너비로 덮어쓸 수 있습니다. |
 | `margins_mm` | `top` 17, `right` 17, `bottom` 19, `left` 17 | A4 여백(mm). 아래 여백은 꼬리말을 포함합니다. |
 | `spacing_mm` | `columns` 10, `questions` 6, `choices` 1.2, `answer_lines` 7, `work_space` 0 | 단·문항·선지 사이 간격, 답안 줄 높이, 서술형 응답마다 추가할 줄 없는 풀이 공간의 높이(mm) |
+| `spacing_mm.candidate_fields_top` | 상단 배치 2.5, 하단 배치 4 | 시험지와 학생용 답안지에서 수험자 정보 첫 행 위의 여백(mm)입니다. 0 이상의 수를 입력합니다. 하단 배치에서는 수험자 칸의 위치를 고정하고 그 위의 본문과 단 구분선이 끝나는 위치를 조정합니다. |
 | `alignment` | `date`와 `page_numbers`는 기본 `"right"`, 나머지는 기본 `"left"` | 아래 각 항목을 `"left"`, `"center"`, `"right"`로 정렬합니다. 안내문·문제·지문·선지에는 `"justify"`도 쓸 수 있습니다. |
 | `font_size_pt` | `title` 26, `body` 10 | 제목과 본문 크기(pt). 본문 크기는 지문과 선지에도 적용됩니다. |
 | `colors` | `text` #192c32, `accent` #245850, `muted` #4f6265, `rule` #afbfbe, `instruction_background` #f0f5f3 | 본문, 강조, 보조 글자, 구분선과 안내문 배경 색상(6자리 16진수) |
