@@ -476,6 +476,12 @@ function questionsForm(c) {
     i = Math.min(c.index, Math.max(0, list.length - 1)),
     q = list[i];
   function add(copy = false) {
+    try {
+      c.checkQuestionCount(list.length + 1);
+    } catch (e) {
+      c.note(e.message);
+      return;
+    }
     mutate(c, () => {
       const item = copy ? structuredClone(q) : { prompt: "", points: 1 };
       if (copy) delete item.id;
@@ -1286,7 +1292,7 @@ function selectionForm(c) {
     );
   if (mode === "random")
     form.push(
-      valueField(c, s, "count", t("Questions to draw"), { ...numeric, min: 1 }),
+      valueField(c, s, "count", t("Questions to draw"), { ...numeric, min: 1, max: c.p.questions.length || undefined }),
     );
   if (mode === "manifest") {
     form.push(manifestField(c));

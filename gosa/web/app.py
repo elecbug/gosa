@@ -22,20 +22,25 @@ def print_fonts():
     return typst.Fonts().families()
 
 
+def project_limit(name):
+    value = os.environ.get(name, "0")
+    if not value.isascii() or not value.isdecimal():
+        raise ValueError(f"{name} must be a nonnegative integer")
+    return int(value)
+
+
 def create_app(config=None):
     app = Flask(__name__, static_url_path="/assets")
     on_cloud_run = bool(os.environ.get("K_SERVICE"))
     data_dir = Path(os.environ.get("GOSA_DATA_DIR") or os.environ.get("EXAM_DATA_DIR") or Path.home() / ".local/share/gosa")
-    image_limit = os.environ.get("GOSA_MAX_IMAGES_PER_PROJECT", "0")
-    if not image_limit.isascii() or not image_limit.isdecimal():
-        raise ValueError("GOSA_MAX_IMAGES_PER_PROJECT must be a nonnegative integer")
     app.config.from_mapping(DATABASE=str(data_dir / "workspace.sqlite3"), MAX_CONTENT_LENGTH=24 * 1024**2,
                             DB_BACKEND=os.environ.get("GOSA_DB_BACKEND", "sqlite"),
                             CLOUD_RUN_PROXY=on_cloud_run,
                             CLOUD_PROJECT=os.environ.get("GOOGLE_CLOUD_PROJECT"),
                             FIRESTORE_DATABASE=os.environ.get("GOSA_FIRESTORE_DATABASE", "(default)"),
                             STORAGE_BUCKET=os.environ.get("GOSA_STORAGE_BUCKET"),
-                            MAX_IMAGES_PER_PROJECT=int(image_limit),
+                            MAX_IMAGES_PER_PROJECT=project_limit("GOSA_MAX_IMAGES_PER_PROJECT"),
+                            MAX_QUESTIONS_PER_PROJECT=project_limit("GOSA_MAX_QUESTIONS_PER_PROJECT"),
                             INVITE_CODE=os.environ.get("GOSA_INVITE_CODE", ""),
                             COOKIE_SECURE=os.environ.get("GOSA_COOKIE_SECURE", os.environ.get("EXAM_COOKIE_SECURE")) == "1",
                             DUMMY_HASH=generate_password_hash(os.urandom(24).hex()))
@@ -119,7 +124,15 @@ def create_app(config=None):
     @app.get("/api/start")
     def start():
         sample = json.loads(Path(__file__).with_name("starter.project.json").read_text(encoding="utf-8"))
+        limit = app.config["MAX_QUESTIONS_PER_PROJECT"]
+        if limit and len(sample["questions"]) > limit:
+            sample["questions"] = sample["questions"][:limit]
+            # Keep the starter's multiple-choice draw possible even with a small limit.
+            choices = sum(bool(q.get("choices")) for q in sample["questions"])
+            quota = sample["blueprint"]["quotas"][0]
+            quota["count"] = min(quota["count"], choices)
         return jsonify(sample=sample, defaults=DEFAULT_STYLE, fonts=print_fonts(),
+                       max_questions_per_project=limit,
                        max_images_per_project=app.config["MAX_IMAGES_PER_PROJECT"],
                        invite_required=bool(app.config["INVITE_CODE"]))
 

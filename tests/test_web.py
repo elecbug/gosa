@@ -230,6 +230,70 @@ class WebTests(unittest.TestCase):
         self.assertEqual(restarted.get(path).json["project"], self.sample)
         self.assertEqual(restarted.delete(path, json={"revision": 2}, headers=self.headers).status_code, 200)
 
+    def test_unlimited_bank_round_trips_and_draws_more_than_500_questions(self):
+        self.register("Writer")
+        start = self.client.get("/api/start").json
+        self.assertEqual(start["max_questions_per_project"], 0)
+        self.assertEqual(start["max_images_per_project"], 0)
+        self.sample["questions"] = [{"prompt": f"Question {i}"} for i in range(600)]
+        self.sample["settings"].update(mode="random", count=501, seed=17)
+        saved = self.post("projects", {"project": self.sample})
+        self.assertEqual(saved.status_code, 201, saved.json)
+        project = self.client.get("/api/projects/" + saved.json["id"]).json["project"]
+        self.assertEqual(project["questions"], self.sample["questions"])
+        body = {"project": project}
+        result = self.post("render/check", body)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(len({q["position"] for q in result.json["questions"]}), 501)
+        pdf = self.post("render/download", body)
+        self.assertTrue(pdf.data.startswith(b"%PDF"), pdf.json)
+        project["settings"]["count"] = 601
+        self.assertEqual(self.post("render/check", body).status_code, 400)
+        project["settings"]["count"] = 2
+        preview = self.post("render/preview", body)
+        self.assertEqual(preview.status_code, 200, preview.json.get("error"))
+        self.assertFalse(preview.json["warning"])
+        project["questions"] = ["not a question object"]
+        self.assertEqual(self.post("projects", body).status_code, 400)
+
+    def test_configured_question_limit_is_per_project(self):
+        from gosa.web.app import create_app
+
+        with patch.dict(os.environ, {"GOSA_MAX_QUESTIONS_PER_PROJECT": "2"}):
+            self.client = create_app(self.config).test_client()
+        self.register("Writer")
+        start = self.client.get("/api/start").json
+        self.assertEqual(start["max_questions_per_project"], 2)
+        project = start["sample"]
+        self.assertEqual(len(project["questions"]), 2)
+        project["questions"][1] = {"prompt": "Parent", "subquestions": [{"prompt": "Part"}]}
+        body = {"project": project}
+        saved = self.post("projects", body)
+        self.assertEqual(saved.status_code, 201)
+        self.assertEqual(self.post("projects", body).status_code, 201)
+        self.assertEqual(self.post("render/check", body).json["count"], 2)
+        path = "/api/projects/" + saved.json["id"]
+        project["questions"].append({"prompt": "Extra"})
+        self.assertEqual(self.post("projects", body).status_code, 400)
+        update = {**body, "revision": 1}
+        rejected = self.client.put(path, json=update, headers=self.headers)
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("최대 2개", rejected.json["error"])
+        self.assertEqual(len(self.client.get(path).json["project"]["questions"]), 2)
+        for action in ("check", "preview", "download"):
+            self.assertEqual(self.post("render/" + action, body).status_code, 400)
+        project["questions"].pop()
+        self.assertEqual(self.client.put(path, json=update, headers=self.headers).json["revision"], 2)
+
+    def test_project_limits_reject_invalid_configuration(self):
+        from gosa.web.app import create_app
+
+        for name in ("GOSA_MAX_QUESTIONS_PER_PROJECT", "GOSA_MAX_IMAGES_PER_PROJECT"):
+            for value in ("-1", "1.5", "two"):
+                with self.subTest(name=name, value=value), patch.dict(os.environ, {name: value}):
+                    with self.assertRaisesRegex(ValueError, name):
+                        create_app(self.config)
+
     def test_project_with_more_than_100_images_round_trips_and_renders(self):
         image = self.sample["figures"]["moon-phases.svg"]
         figures = {f"diagram-{i}.svg": image for i in range(1, 102)}

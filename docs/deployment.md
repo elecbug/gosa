@@ -16,7 +16,14 @@ docker compose up --build -d
 
 Open [the editor on port 8800](http://localhost:8800). The container runs Gunicorn on port 8000. Compose publishes host port 8800 and creates a dedicated bridge with subnet `10.230.12.0/24`. Korean print fonts are installed in the image.
 
-Set `GOSA_MAX_IMAGES_PER_PROJECT` in the repository’s `.env` file to limit the number of distinct image filenames in each project. The default `0` allows any count. For example, `GOSA_MAX_IMAGES_PER_PROJECT=20` allows 20 images in each of a user’s projects. Run `docker compose up -d web` after changing the value. For a local server, export the same environment variable before starting Gunicorn.
+Set the per-project question and image limits independently in the repository’s `.env` file. Omit either variable or set it to `0` to allow any count.
+
+| Environment variable | Effect of a positive integer |
+| --- | --- |
+| `GOSA_MAX_QUESTIONS_PER_PROJECT` | Maximum number of top-level questions in the bank. Subquestions do not count separately. Random draws can include up to the entire bank. |
+| `GOSA_MAX_IMAGES_PER_PROJECT` | Maximum number of distinct image filenames. Reusing an image in several questions counts once. |
+
+For example, `GOSA_MAX_QUESTIONS_PER_PROJECT=1000` allows 1,000 questions per project. Run `docker compose up -d web` after changing these values. For a local server, export the variables before starting Gunicorn. Server resource limits such as request size and generation time still apply.
 
 ## Accounts and storage
 

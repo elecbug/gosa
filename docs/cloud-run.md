@@ -28,7 +28,7 @@ For invitation-only registration, run the following command and enter an eight-c
 ./gosa-cloudrun.sh invite
 ```
 
-For open registration, use `export GOSA_INVITE_SECRET=''`. Set `GOSA_MAX_IMAGES_PER_PROJECT` if you want an image count limit. Its default is zero. Deployment takes these settings from the shell. Local `.env`, SQLite files and generated papers are excluded from the source upload.
+For open registration, use `export GOSA_INVITE_SECRET=''`. Set `GOSA_MAX_QUESTIONS_PER_PROJECT` and `GOSA_MAX_IMAGES_PER_PROJECT` to limit questions and images per project. Omit either variable or set it to zero to allow any count. A full `deploy` reads these settings from the shell. A `deploy --source-only` keeps the existing service settings. Local `.env`, SQLite files and generated papers are excluded from the source upload.
 
 ```bash
 ./gosa-cloudrun.sh deploy

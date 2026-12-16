@@ -107,6 +107,48 @@ class BrowserTests(unittest.TestCase):
                 expect(visit.get_by_label("Exam title", exact=True)).to_have_value(expected)
                 visit.close()
 
+    def test_question_limit_on_add_duplicate_raw_edit_and_import(self):
+        from playwright.sync_api import expect
+
+        with workspace_page("en-US", MAX_QUESTIONS_PER_PROJECT=2) as page:
+            page.get_by_role("navigation").get_by_role("button", name="Question bank").click()
+            count = page.locator('[data-count="questions"]')
+            expect(count).to_have_text("2")
+            message = "The number of questions in a project cannot exceed 2."
+            for button in ("Add question", "Duplicate"):
+                page.get_by_role("button", name=button, exact=True).click()
+                expect(page.locator("#notice")).to_have_text(message)
+                expect(count).to_have_text("2")
+
+            page.locator("#raw-mode").click()
+            raw = page.locator("#raw-text")
+            bank = json.loads(raw.input_value())
+            extra = [*bank, {"prompt": "Extra"}]
+            raw.fill(json.dumps(extra))
+            page.get_by_role("button", name="Apply JSON").click()
+            expect(page.locator("#raw-error")).to_have_text(message)
+            raw.fill(json.dumps(bank))
+            page.locator("#form-mode").click()
+
+            project = page.request.get(page.url + "api/start").json()["sample"]
+            project["questions"] = extra
+            for key, contents in (("questions", "\n".join(map(json.dumps, extra))), ("project", json.dumps(project))):
+                page.locator("#import").click()
+                modal = page.locator("#modal")
+                modal.get_by_label("File type").select_option(key)
+                modal.get_by_label("Configuration file").set_input_files({
+                    "name": "bank.jsonl" if key == "questions" else "project.json",
+                    "mimeType": "application/json", "buffer": contents.encode()})
+                modal.get_by_role("button", name="Import", exact=True).click()
+                expect(page.locator("#modal-error")).to_have_text(message)
+                expect(count).to_have_text("2")
+                page.locator("#close-modal").click()
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="Delete question").click()
+            expect(count).to_have_text("1")
+            page.get_by_role("button", name="Add question", exact=True).click()
+            expect(count).to_have_text("2")
+
     def test_image_limit_on_upload_raw_edit_and_import(self):
         from playwright.sync_api import expect
 

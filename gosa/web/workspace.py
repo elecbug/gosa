@@ -112,8 +112,11 @@ def project_data(data):
             abort(400, t("Each saved selection needs a unique name, settings and a blueprint."))
         names.add(name.strip())
     bank = data.get("questions")
-    if not isinstance(bank, list) or len(bank) > 500 or not all(isinstance(q, dict) for q in bank):
-        abort(400, t("The question bank must be an array of up to 500 questions."))
+    if not isinstance(bank, list) or not all(isinstance(q, dict) for q in bank):
+        abort(400, t("The question bank must be an array of question objects."))
+    question_limit = current_app.config["MAX_QUESTIONS_PER_PROJECT"]
+    if question_limit and len(bank) > question_limit:
+        abort(400, t("The number of questions in a project cannot exceed {limit}.", limit=question_limit))
     if data["metadata"].get("title") is not None and not isinstance(data["metadata"]["title"], str):
         abort(400, t("The exam title must be a string."))
     for name, encoded in data["figures"].items():
@@ -225,7 +228,9 @@ def _render(data, action, deadline, warning=None):
         if mode == "blueprint":
             cmd.extend(["--blueprint", "exam.blueprint.json"])
         if mode == "random":
-            cmd.extend(["--random", str(numeric(settings, "count", 1, 500, True))])
+            if not data["questions"]:
+                raise RenderInputError(t("The requested draw exceeds the number of questions in the bank."))
+            cmd.extend(["--random", str(numeric(settings, "count", 1, len(data["questions"]), True))])
         if mode == "manifest":
             if not isinstance(settings.get("manifest"), dict):
                 abort(400, t("Choose the manifest for the form to reprint."))

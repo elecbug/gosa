@@ -9,6 +9,7 @@ let project,
   fonts,
   sample,
   maxImagesPerProject,
+  maxQuestionsPerProject,
   tab = "metadata",
   raw = false,
   rawChanged = false,
@@ -93,6 +94,10 @@ function checkImageCount(count) {
   if (maxImagesPerProject > 0 && count > maxImagesPerProject)
     throw Error(t("The number of images in a project cannot exceed {limit}.", { limit: maxImagesPerProject }));
 }
+function checkQuestionCount(count) {
+  if (maxQuestionsPerProject > 0 && count > maxQuestionsPerProject)
+    throw Error(t("The number of questions in a project cannot exceed {limit}.", { limit: maxQuestionsPerProject }));
+}
 function normalizeTarget({ settings, blueprint }) {
   const source = settings.score_source;
   let total = settings.total_points;
@@ -165,6 +170,7 @@ function ctx() {
     fonts,
     index,
     checkImageCount,
+    checkQuestionCount,
     choose: (i) => (index = i),
     redraw: draw,
     touch,
@@ -225,6 +231,7 @@ function commitRaw() {
       next.blueprint = value.blueprint;
     } else next[tab] = value;
     if (tab === "figures") checkImageCount(Object.keys(value).length);
+    if (tab === "questions") checkQuestionCount(value.length);
     project = shape(next);
     rawChanged = false;
     $("raw-error").hidden = true;
@@ -804,9 +811,11 @@ function transfer(importing) {
           throw Error(t("The file size limit is 24 MB."));
         const text = (await file.text()).replace(/^\uFEFF/, "");
         const data = key === "questions" ? parseBank(text) : JSON.parse(text);
+        if (key === "questions") checkQuestionCount(data.length);
         if (key === "project") {
           shape(data);
           checkImageCount(Object.keys(data.figures).length);
+          checkQuestionCount(data.questions.length);
           if (!mayLeave()) return;
           replaceProject(data);
           dirty = true;
@@ -1011,6 +1020,7 @@ async function init() {
   defaults = start.defaults;
   fonts = start.fonts;
   maxImagesPerProject = start.max_images_per_project;
+  maxQuestionsPerProject = start.max_questions_per_project;
   languagePreference = language.value === "auto" ? null : language.value;
   const linkedId = /^#project\/([0-9a-f]{24})$/.exec(location.hash)?.[1];
   let saved;

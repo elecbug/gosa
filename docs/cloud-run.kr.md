@@ -28,7 +28,7 @@ API 활성화, Firestore·버킷 생성, 서비스 계정 생성, IAM 역할 부
 ./gosa-cloudrun.sh invite
 ```
 
-자유 가입을 사용하려면 `export GOSA_INVITE_SECRET=''`로 지정하세요. 프로젝트당 이미지 수를 제한하려면 `GOSA_MAX_IMAGES_PER_PROJECT`도 설정합니다. 기본값은 0입니다. 배포 시 설정은 셸 환경 변수에서 읽습니다. 로컬 `.env`, SQLite 파일, 생성된 시험지는 소스 업로드에서 제외됩니다.
+자유 가입을 사용하려면 `export GOSA_INVITE_SECRET=''`로 지정하세요. 프로젝트별 문항 수는 `GOSA_MAX_QUESTIONS_PER_PROJECT`, 이미지 수는 `GOSA_MAX_IMAGES_PER_PROJECT`로 설정합니다. 생략하거나 0으로 두면 해당 개수 제한이 없습니다. 두 설정은 일반 `deploy`에서 셸 환경 변수로 읽으며 `deploy --source-only`는 기존 서비스 설정을 유지합니다. 로컬 `.env`, SQLite 파일, 생성된 시험지는 소스 업로드에서 제외됩니다.
 
 ```bash
 ./gosa-cloudrun.sh deploy

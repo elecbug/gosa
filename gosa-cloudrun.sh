@@ -109,7 +109,9 @@ deploy() {
   [[ $# -eq 0 ]] || die "Usage: $0 deploy [--source-only]"
   [[ -v GOSA_INVITE_SECRET ]] || die "Export GOSA_INVITE_SECRET=name:version, or export GOSA_INVITE_SECRET='' for open registration."
   local image_limit="${GOSA_MAX_IMAGES_PER_PROJECT:-0}"
+  local question_limit="${GOSA_MAX_QUESTIONS_PER_PROJECT:-0}"
   [[ "$image_limit" =~ ^[0-9]+$ ]] || die "GOSA_MAX_IMAGES_PER_PROJECT must be a nonnegative integer."
+  [[ "$question_limit" =~ ^[0-9]+$ ]] || die "GOSA_MAX_QUESTIONS_PER_PROJECT must be a nonnegative integer."
   local -a secret_args=(--remove-env-vars=GOSA_INVITE_CODE)
   if [[ -n "$GOSA_INVITE_SECRET" ]]; then
     [[ "$GOSA_INVITE_SECRET" =~ ^[A-Za-z0-9_-]+:[1-9][0-9]*$ ]] || die "Expected a secret name and numeric version."
@@ -121,7 +123,7 @@ deploy() {
     --port=8000 --cpu=1 --memory=2Gi --min=0 --max=2 --concurrency=1 --timeout=90s \
     --startup-probe=httpGet.path=/health,httpGet.port=8000,timeoutSeconds=10,periodSeconds=12,failureThreshold=10 \
     --no-invoker-iam-check --ingress=all \
-    --update-env-vars="GOSA_DB_BACKEND=firestore,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOSA_FIRESTORE_DATABASE=$DATABASE,GOSA_STORAGE_BUCKET=$BUCKET,GOSA_COOKIE_SECURE=1,GOSA_MAX_IMAGES_PER_PROJECT=$image_limit" \
+    --update-env-vars="GOSA_DB_BACKEND=firestore,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOSA_FIRESTORE_DATABASE=$DATABASE,GOSA_STORAGE_BUCKET=$BUCKET,GOSA_COOKIE_SECURE=1,GOSA_MAX_IMAGES_PER_PROJECT=$image_limit,GOSA_MAX_QUESTIONS_PER_PROJECT=$question_limit" \
     "${secret_args[@]}"
 }
 
